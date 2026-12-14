@@ -4,6 +4,7 @@ using VerityDQ.Application;
 using VerityDQ.Application.Abstractions;
 using VerityDQ.Application.Agents;
 using VerityDQ.Application.Data;
+using VerityDQ.Application.Profiling;
 using VerityDQ.Components;
 
 namespace VerityDQ
@@ -31,12 +32,29 @@ namespace VerityDQ
                         "wellbore-rules.json"));
             });
 
+            builder.Services.AddSingleton<IFrictionPointProvider>(sp =>
+            {
+                var environment = sp.GetRequiredService<IWebHostEnvironment>();
+
+                return new JsonFrictionPointProvider(
+                    Path.Combine(environment.ContentRootPath, "Data", "Catalogs", "FrictionPoints", "wellbore-friction-points.json"));
+            });
+
+            builder.Services.AddSingleton<IPriorityAttributeProvider>(sp =>
+            {
+                var environment = sp.GetRequiredService<IWebHostEnvironment>();
+                return new JsonPriorityAttributeProvider(
+                    Path.Combine(environment.ContentRootPath, "Data", "Catalogs", "PriorityAttributes", "wellbore-priority-attributes.json"));
+            });
+
             builder.Services.AddMudServices();
 
             
 
             builder.Services.AddScoped<IDataQualityAssistant, DataQualityAssistant>();
-            builder.Services.AddScoped<IWellBoreDataProvider, SqlServerWellBoreDataProvider>();
+            builder.Services.AddScoped<IPPDMDataProvider, SqlServerPPDMDataProvider>();
+            builder.Services.AddScoped<IDataQualityRuleAgent, DataQualityRuleAgent>();
+            builder.Services.AddSingleton<DataQualityProfiler>();
             builder.Services.AddBlazoredLocalStorage();
 
             var app = builder.Build();   // moved here, after all registrations

@@ -1,0 +1,36 @@
+﻿@using VerityDQ.Core.DataQuality
+
+<MudGrid Spacing="3" Class="mb-4">
+    <MetricCard Title="Records Evaluated"
+                Value="@Report.RecordsEvaluated.ToString("N0")" />
+
+    <MetricCard Title="With Issues"
+                Value="@Report.RecordsWithIssues.ToString("N0")"
+                ValueColor="Color.Error" />
+
+    <MetricCard Title="Passed"
+                Value="@Report.RecordsPassed.ToString("N0")"
+                ValueColor="@(Report.RecordsPassed > 0 ? Color.Success : Color.Error)" />
+
+    <MetricCard Title="Findings"
+                Value="@Report.TotalFindings.ToString("N0")" />
+
+    <MetricCard Title="Pass Rate"
+                Value="@($"{Report.PassRate:F2}%")"
+                ValueColor="@(Report.PassRate >= 95 ? Color.Success :
+                              Report.PassRate >= 80 ? Color.Warning :
+                              Color.Error)" />
+</MudGrid>
+
+<DimensionCoverage Statistics="@Report.DimensionStatistics" />
+
+<RuleStatistics Statistics="@Report.RuleStatistics"
+                RuleErrors="@Report.RuleErrors" />
+
+<EvaluationDetails Findings="@Report.Findings"
+                   RuleErrors="@Report.RuleErrors" />
+
+@code {
+    [Parameter, EditorRequired]
+    public DataQualityReport Report { get; set; } = default!;
+}

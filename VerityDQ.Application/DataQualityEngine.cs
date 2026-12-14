@@ -19,7 +19,8 @@ public sealed class DataQualityEngine : IDataQualityEngine
                 ["Completeness"] = DataQualityDimension.Completeness,
                 ["Uniqueness"] = DataQualityDimension.Uniqueness,
                 ["ValidityRange"] = DataQualityDimension.Validity,
-                ["Consistency"] = DataQualityDimension.Consistency
+                ["Consistency"] = DataQualityDimension.Consistency,
+                ["Entirety"] = DataQualityDimension.Entirety
             };
 
     public Task<DataQualityReport> EvaluateAsync(
@@ -80,6 +81,10 @@ public sealed class DataQualityEngine : IDataQualityEngine
                     break;
                 case "CONSISTENCY":
                     EvaluateConsistency(
+                        request, rule, findings, ruleErrors, cancellationToken);
+                    break;
+                case "ENTIRETY":
+                    EvaluateEntirety(
                         request, rule, findings, ruleErrors, cancellationToken);
                     break;
             }
@@ -394,6 +399,7 @@ public sealed class DataQualityEngine : IDataQualityEngine
         }
     }
 
+
     private static void EvaluateValidityRange(
         DataQualityEvaluationRequest request,
         DataQualityRule rule,
@@ -412,19 +418,13 @@ public sealed class DataQualityEngine : IDataQualityEngine
             return;
         }
 
-        if (!TryParseRange(
-            rule.RuleParameters,
-            out double minRange,
-            out double maxRange))
+        if (!TryParseRange(rule.RuleParameters, out double minRange, out double maxRange))
         {
             ruleErrors.Add(new DataQualityRuleError(
                 RuleId: rule.Id,
                 RuleName: rule.RuleName,
                 RuleFunction: rule.RuleFunction,
-                Message:
-                    $"Invalid range parameters '{rule.RuleParameters}'. " +
-                    "Expected MinRange and MaxRange numeric values, " +
-                    "with MinRange less than or equal to MaxRange."));
+                Message: $"Invalid range parameters '{rule.RuleParameters}'. Expected MinRange and MaxRange numeric values, with MinRange less than or equal to MaxRange."));
 
             return;
         }
@@ -434,14 +434,14 @@ public sealed class DataQualityEngine : IDataQualityEngine
             JsonElement record = request.Records[i];
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Missing and null values are handled by Completeness.
-            if (!record.TryGetProperty(
-                rule.DataAttribute, out JsonElement value)
-                || value.ValueKind is JsonValueKind.Null
-                    or JsonValueKind.Undefined)
+            if (!TryGetPropertyIgnoreCase(record, rule.DataAttribute, out JsonElement value))
             {
+                // Missing values are handled by Completeness.
                 continue;
             }
+
+            if (IsMissingValue(value))
+                continue;
 
             // A range rule requires a numeric value.
             if (value.ValueKind != JsonValueKind.Number
@@ -453,10 +453,8 @@ public sealed class DataQualityEngine : IDataQualityEngine
                 findings.Add(new DataQualityFinding(
                     RuleId: rule.Id.ToString(CultureInfo.InvariantCulture),
                     Title: rule.RuleName,
-                    Description: string.IsNullOrWhiteSpace(
-                        rule.RuleDescription)
-                        ? $"{rule.DataAttribute} must be between " +
-                          $"{minRange} and {maxRange}, inclusive."
+                    Description: string.IsNullOrWhiteSpace(rule.RuleDescription)
+                        ? $"{rule.DataAttribute} must be between {minRange} and {maxRange}, inclusive."
                         : rule.RuleDescription,
                     Dimension: DataQualityDimension.Validity,
                     Severity: "Error",
@@ -466,6 +464,8 @@ public sealed class DataQualityEngine : IDataQualityEngine
             }
         }
     }
+
+
 
     private static void EvaluateConsistency(
         DataQualityEvaluationRequest request,
@@ -485,6 +485,20 @@ public sealed class DataQualityEngine : IDataQualityEngine
             return;
         }
 
+        if (!DataTypeDefinitions.TryGetKeyAttributes(
+                request.DataType, out var keyAttributes)
+            || keyAttributes.Count == 0)
+        {
+            ruleErrors.Add(new DataQualityRuleError(
+                RuleId: rule.Id,
+                RuleName: rule.RuleName,
+                RuleFunction: rule.RuleFunction,
+                Message:
+                    $"No key definition exists for data type '{request.DataType}'."));
+
+            return;
+        }
+
         if (request.ReferenceRecords.Count == 0)
         {
             ruleErrors.Add(new DataQualityRuleError(
@@ -496,26 +510,30 @@ public sealed class DataQualityEngine : IDataQualityEngine
             return;
         }
 
-        // Build a reference lookup using UWI.
-        var referenceByUwi =
+        // Build reference lookup using the configured composite key.
+        var referenceByKey =
             new Dictionary<string, JsonElement>(StringComparer.Ordinal);
 
         foreach (JsonElement referenceRecord in request.ReferenceRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            string? uwi = GetRecordIdentifier(referenceRecord);
-
-            if (string.IsNullOrWhiteSpace(uwi))
+            if (!TryBuildCompositeKey(
+                    referenceRecord, keyAttributes,
+                    out string key, out _))
+            {
                 continue;
+            }
 
-            if (!referenceByUwi.TryAdd(uwi, referenceRecord))
+            if (!referenceByKey.TryAdd(key, referenceRecord))
             {
                 ruleErrors.Add(new DataQualityRuleError(
                     RuleId: rule.Id,
                     RuleName: rule.RuleName,
                     RuleFunction: rule.RuleFunction,
-                    Message: $"Reference data contains duplicate UWI '{uwi}'."));
+                    Message:
+                        $"Reference data contains duplicate key for " +
+                        $"'{request.DataType}': {key}."));
 
                 return;
             }
@@ -544,56 +562,55 @@ public sealed class DataQualityEngine : IDataQualityEngine
             cancellationToken.ThrowIfCancellationRequested();
 
             JsonElement record = request.Records[i];
-            string? uwi = GetRecordIdentifier(record);
 
-            if (string.IsNullOrWhiteSpace(uwi))
+            if (!TryBuildCompositeKey(
+                    record, keyAttributes,
+                    out string key, out string missingAttribute))
             {
                 AddConsistencyFinding(
                     request, rule, record, i, findings,
-                    "Primary record does not contain a UWI.");
+                    $"Primary record is missing key attribute '{missingAttribute}'.");
 
                 continue;
             }
 
-            if (!referenceByUwi.TryGetValue(uwi, out JsonElement referenceRecord))
+            if (!referenceByKey.TryGetValue(
+                    key, out JsonElement referenceRecord))
             {
                 AddConsistencyFinding(
                     request, rule, record, i, findings,
-                    $"No reference record was found for UWI '{uwi}'.");
+                    $"No reference record was found for key '{key}'.");
 
                 continue;
             }
 
-
-            if (!record.TryGetProperty(
-                    rule.DataAttribute, out JsonElement primaryValue))
+            if (!TryGetPropertyIgnoreCase(
+                    record, rule.DataAttribute, out JsonElement primaryValue))
             {
                 // Primary missing values are handled by Completeness.
                 continue;
             }
 
-            if (!referenceRecord.TryGetProperty(
-                    rule.DataAttribute, out JsonElement referenceValue))
+            if (!TryGetPropertyIgnoreCase(
+                    referenceRecord, rule.DataAttribute,
+                    out JsonElement referenceValue))
             {
                 ruleErrors.Add(new DataQualityRuleError(
                     RuleId: rule.Id,
                     RuleName: rule.RuleName,
                     RuleFunction: rule.RuleFunction,
                     Message:
-                        $"Reference record for UWI '{uwi}' is missing " +
+                        $"Reference record for key '{key}' is missing " +
                         $"attribute '{rule.DataAttribute}'."));
 
                 return;
             }
 
-            if (IsConsistencySkipValue(primaryValue)
-                || IsConsistencySkipValue(referenceValue))
-            {
+            if (IsMissingValue(primaryValue) || IsMissingValue(referenceValue) || IsConsistencySkipValue(primaryValue) || IsConsistencySkipValue(referenceValue))
                 continue;
-            }
 
             if (!ValuesAreConsistent(
-                primaryValue, referenceValue, tolerance))
+                    primaryValue, referenceValue, tolerance))
             {
                 AddConsistencyFinding(
                     request, rule, record, i, findings,
@@ -602,10 +619,191 @@ public sealed class DataQualityEngine : IDataQualityEngine
         }
     }
 
-    private static bool TryParseRange(
-        string? parameters,
-        out double minRange,
-        out double maxRange)
+
+
+    private static void EvaluateEntirety(
+        DataQualityEvaluationRequest request,
+        DataQualityRule rule,
+        List<DataQualityFinding> findings,
+        List<DataQualityRuleError> ruleErrors,
+        CancellationToken cancellationToken)
+    {
+        // DataAttribute is intentionally ignored.
+
+        if (string.IsNullOrWhiteSpace(rule.RuleParameters))
+        {
+            ruleErrors.Add(new DataQualityRuleError(
+                RuleId: rule.Id,
+                RuleName: rule.RuleName,
+                RuleFunction: rule.RuleFunction,
+                Message: "Entirety rule requires RuleParameters."));
+
+            return;
+        }
+
+        string childDataType;
+        string requiredAttribute;
+        string requiredValue;
+
+        // Read the required object definition from RuleParameters.
+        try
+        {
+            using JsonDocument document =
+                JsonDocument.Parse(rule.RuleParameters);
+
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object
+                || !TryGetPropertyIgnoreCase(
+                    root, "DataType", out JsonElement typeValue)
+                || typeValue.ValueKind != JsonValueKind.String)
+            {
+                ruleErrors.Add(new DataQualityRuleError(
+                    RuleId: rule.Id,
+                    RuleName: rule.RuleName,
+                    RuleFunction: rule.RuleFunction,
+                    Message: "Entirety RuleParameters must contain a string DataType property."));
+
+                return;
+            }
+
+            childDataType = typeValue.GetString() ?? string.Empty;
+
+            // Find the single property identifying the required object.
+            var objectProperties = root.EnumerateObject()
+                .Where(p => !p.Name.Equals(
+                    "DataType", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (objectProperties.Count != 1
+                || objectProperties[0].Value.ValueKind != JsonValueKind.String)
+            {
+                ruleErrors.Add(new DataQualityRuleError(
+                    RuleId: rule.Id,
+                    RuleName: rule.RuleName,
+                    RuleFunction: rule.RuleFunction,
+                    Message:
+                        "Entirety RuleParameters must contain exactly one " +
+                        "required-object attribute with a string value, " +
+                        "in addition to DataType."));
+
+                return;
+            }
+
+            requiredAttribute = objectProperties[0].Name;
+            requiredValue = objectProperties[0].Value.GetString() ?? string.Empty;
+        }
+        catch (JsonException)
+        {
+            ruleErrors.Add(new DataQualityRuleError(
+                RuleId: rule.Id,
+                RuleName: rule.RuleName,
+                RuleFunction: rule.RuleFunction,
+                Message: "Entirety RuleParameters contains invalid JSON."));
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(childDataType)
+            || string.IsNullOrWhiteSpace(requiredAttribute)
+            || string.IsNullOrWhiteSpace(requiredValue))
+        {
+            ruleErrors.Add(new DataQualityRuleError(
+                RuleId: rule.Id,
+                RuleName: rule.RuleName,
+                RuleFunction: rule.RuleFunction,
+                Message:
+                    "Entirety DataType, required attribute, and required value " +
+                    "cannot be empty."));
+
+            return;
+        }
+
+        // Retrieve the related records for the specified DataType.
+        if (!request.ChildRecords.TryGetValue(childDataType, out var childRecords))
+        {
+            ruleErrors.Add(new DataQualityRuleError(
+                RuleId: rule.Id,
+                RuleName: rule.RuleName,
+                RuleFunction: rule.RuleFunction,
+                Message:
+                    $"Entirety evaluation requires child records " +
+                    $"for DataType '{childDataType}'."));
+
+            return;
+        }
+
+        // Build a lookup:
+        // UWI -> required objects found for that UWI.
+        var existingObjects =
+            new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        foreach (JsonElement childRecord in childRecords)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!TryGetPropertyIgnoreCase(
+                    childRecord, "UWI", out JsonElement uwiValue)
+                || IsMissingValue(uwiValue)
+                || !TryGetPropertyIgnoreCase(
+                    childRecord, requiredAttribute, out JsonElement objectValue)
+                || IsMissingValue(objectValue))
+            {
+                continue;
+            }
+
+            string uwi = GetValueAsString(uwiValue);
+            string objectName = GetValueAsString(objectValue);
+
+            if (!existingObjects.TryGetValue(uwi, out var objects))
+            {
+                objects = new HashSet<string>(StringComparer.Ordinal);
+                existingObjects.Add(uwi, objects);
+            }
+
+            objects.Add(objectName);
+        }
+
+        // Evaluate each primary record.
+        for (int i = 0; i < request.Records.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            JsonElement record = request.Records[i];
+
+            string? uwi = null;
+
+            if (TryGetPropertyIgnoreCase(
+                    record, "UWI", out JsonElement primaryUwi)
+                && !IsMissingValue(primaryUwi))
+            {
+                uwi = GetValueAsString(primaryUwi);
+            }
+
+            bool exists =
+                uwi is not null
+                && existingObjects.TryGetValue(uwi, out var objects)
+                && objects.Contains(requiredValue);
+
+            if (!exists)
+            {
+                findings.Add(new DataQualityFinding(
+                    RuleId: rule.Id.ToString(CultureInfo.InvariantCulture),
+                    Title: rule.RuleName,
+                    Description:
+                        $"Missing required {childDataType} " +
+                        $"where {requiredAttribute} = '{requiredValue}'.",
+                    Dimension: DataQualityDimension.Entirety,
+                    Severity: "Error",
+                    TableName: request.DataType,
+                    RecordIndex: i,
+                    RecordIdentifier: uwi));
+            }
+        }
+    }
+
+
+    private static bool TryParseRange(string? parameters, out double minRange, out double maxRange)
     {
         minRange = 0;
         maxRange = 0;
@@ -613,57 +811,33 @@ public sealed class DataQualityEngine : IDataQualityEngine
         if (string.IsNullOrWhiteSpace(parameters))
             return false;
 
-        string text = parameters.Trim();
-
-        if (text.StartsWith('{') && text.EndsWith('}'))
-            text = text[1..^1];
-
-        bool hasMin = false;
-        bool hasMax = false;
-
-        foreach (string item in text.Split(
-            ',', StringSplitOptions.RemoveEmptyEntries))
+        try
         {
-            string[] parts = item.Split(
-                ':', 2, StringSplitOptions.TrimEntries);
+            using JsonDocument document = JsonDocument.Parse(parameters);
 
-            if (parts.Length != 2)
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object
+                || !TryGetPropertyIgnoreCase(
+                    root, "MinRange", out JsonElement minValue)
+                || !TryGetPropertyIgnoreCase(
+                    root, "MaxRange", out JsonElement maxValue)
+                || minValue.ValueKind != JsonValueKind.Number
+                || maxValue.ValueKind != JsonValueKind.Number
+                || !minValue.TryGetDouble(out minRange)
+                || !maxValue.TryGetDouble(out maxRange))
+            {
                 return false;
-
-            if (parts[0].Equals(
-                "MinRange", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!double.TryParse(
-                    parts[1],
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out minRange))
-                {
-                    return false;
-                }
-
-                hasMin = true;
             }
-            else if (parts[0].Equals(
-                "MaxRange", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!double.TryParse(
-                    parts[1],
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out maxRange))
-                {
-                    return false;
-                }
 
-                hasMax = true;
-            }
+            return double.IsFinite(minRange)
+                && double.IsFinite(maxRange)
+                && minRange <= maxRange;
         }
-
-        return hasMin && hasMax
-            && double.IsFinite(minRange)
-            && double.IsFinite(maxRange)
-            && minRange <= maxRange;
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string? BuildUniquenessKey(
@@ -752,31 +926,39 @@ public sealed class DataQualityEngine : IDataQualityEngine
         return key.Length == 0 ? null : key.ToString();
     }
 
+
     private static bool IsMissingValue(JsonElement value)
     {
-        if (value.ValueKind is JsonValueKind.Null
-            or JsonValueKind.Undefined)
-        {
+        if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
             return true;
-        }
 
         if (value.ValueKind == JsonValueKind.String)
         {
-            string? text = value.GetString();
+            string? text = value.GetString()?.Trim();
 
-            return string.IsNullOrWhiteSpace(text)
-                || text == "-99999";
+            if (string.IsNullOrWhiteSpace(text))
+                return true;
+
+            if (MissingValueDefinitions.TextValues.Contains(text))
+                return true;
+
+            if (decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
+                && MissingValueDefinitions.NumericValues.Contains(number))
+                return true;
+
+            if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                && MissingValueDefinitions.DateValues.Contains(date.Date))
+                return true;
         }
 
         if (value.ValueKind == JsonValueKind.Number
-            && value.TryGetDouble(out double number)
-            && number == -99999)
-        {
+            && decimal.TryParse(value.GetRawText(), NumberStyles.Any, CultureInfo.InvariantCulture, out var numericValue)
+            && MissingValueDefinitions.NumericValues.Contains(numericValue))
             return true;
-        }
 
         return false;
     }
+
 
     private static string GetValueAsString(JsonElement value)
     {
@@ -849,42 +1031,35 @@ public sealed class DataQualityEngine : IDataQualityEngine
     }
 
     private static bool TryParseTolerance(
-        string? parameters,
-        out double tolerance)
+    string? parameters,
+    out double tolerance)
     {
         tolerance = 0;
 
         if (string.IsNullOrWhiteSpace(parameters))
             return false;
 
-        string text = parameters.Trim();
-
-        if (text.StartsWith('{') && text.EndsWith('}'))
-            text = text[1..^1];
-
-        foreach (string item in text.Split(
-            ',', StringSplitOptions.RemoveEmptyEntries))
+        try
         {
-            string[] parts = item.Split(
-                ':', 2, StringSplitOptions.TrimEntries);
+            using JsonDocument document = JsonDocument.Parse(parameters);
 
-            if (parts.Length != 2
-                || !parts[0].Equals(
-                    "Tolerance", StringComparison.OrdinalIgnoreCase))
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object
+                || !TryGetPropertyIgnoreCase(
+                    root, "Tolerance", out JsonElement value)
+                || value.ValueKind != JsonValueKind.Number
+                || !value.TryGetDouble(out tolerance))
             {
-                continue;
+                return false;
             }
 
-            return double.TryParse(
-                    parts[1],
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out tolerance)
-                && double.IsFinite(tolerance)
-                && tolerance >= 0;
+            return double.IsFinite(tolerance) && tolerance >= 0;
         }
-
-        return false;
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static void AddConsistencyFinding(
@@ -908,6 +1083,25 @@ public sealed class DataQualityEngine : IDataQualityEngine
             RecordIdentifier: GetRecordIdentifier(record)));
     }
 
+    private static bool TryGetPropertyIgnoreCase(JsonElement element, string propertyName, out JsonElement value)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (property.Name.Equals(
+                    propertyName, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = property.Value;
+                    return true;
+                }
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
 
     private static bool IsNumericAttribute(IReadOnlyList<JsonElement> records, string attribute)
     {
@@ -923,4 +1117,47 @@ public sealed class DataQualityEngine : IDataQualityEngine
 
         return false;
     }
+
+
+    private static bool TryBuildCompositeKey(
+        JsonElement record,
+        IReadOnlyList<string> keyAttributes,
+        out string key,
+        out string missingAttribute)
+    {
+        var builder = new StringBuilder();
+
+        foreach (string attribute in keyAttributes)
+        {
+            if (!TryGetPropertyIgnoreCase(
+                    record, attribute, out JsonElement value)
+                || value.ValueKind is JsonValueKind.Null
+                    or JsonValueKind.Undefined)
+            {
+                key = string.Empty;
+                missingAttribute = attribute;
+                return false;
+            }
+
+            string attributeValue = GetValueAsString(value);
+
+            if (string.IsNullOrWhiteSpace(attributeValue))
+            {
+                key = string.Empty;
+                missingAttribute = attribute;
+                return false;
+            }
+
+            // Length-prefix values to avoid delimiter collisions.
+            builder.Append(attributeValue.Length)
+                .Append(':')
+                .Append(attributeValue);
+        }
+
+        key = builder.ToString();
+        missingAttribute = string.Empty;
+
+        return true;
+    }
+
 }

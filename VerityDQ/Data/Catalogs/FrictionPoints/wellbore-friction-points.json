@@ -1,0 +1,363 @@
+[
+  {
+    "Id": "WB-001",
+    "DataType": "WellBore",
+    "Description": "Missing values for priority well header attributes.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "Ready"
+  },
+  {
+    "Id": "WB-002",
+    "DataType": "WellBore",
+    "Description": "Priority well header attributes in the current source must be consistent with the corresponding attributes in the reference source.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "Ready"
+  },
+  {
+    "Id": "WB-003",
+    "DataType": "WellBore",
+    "Description": "Changes to priority well header attributes must be propagated to all data stores.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-004",
+    "DataType": "WellBore",
+    "Description": "Identify missing wells between current source and reference source, including proposed wells.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-005",
+    "DataType": "WellBore",
+    "Description": "Identify missing wells between current source and reference source, excluding proposed wells.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-006",
+    "DataType": "WellBore",
+    "Description": "New wells must be loaded from current source into reference on a regular basis.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-007",
+    "DataType": "WellBore",
+    "Description": "Wells deleted in current source must also be deleted from reference source.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-008",
+    "DataType": "WellBore",
+    "Description": "Proposed wells must follow a consistent naming standard.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-009",
+    "DataType": "WellBore",
+    "Description": "UWIs must conform to the applicable regional UWI identification standard, including its required structure and components.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-010",
+    "DataType": "WellBore",
+    "Description": "Identify well over-posting.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-011",
+    "DataType": "WellBore",
+    "Description": "Elevation reference values must conform to the approved elevation reference codes and naming conventions.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-012",
+    "DataType": "WellBore",
+    "Description": "Elevation values must be evaluated against comparable neighboring wells to identify unusual differences that may indicate incorrect elevation or elevation reference information.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-013",
+    "DataType": "WellBore",
+    "Description": "Elevation depth values must be within the area's expected range.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "Ready"
+  },
+  {
+    "Id": "WB-014",
+    "DataType": "WellBore",
+    "Description": "Proposed or pseudo wells must not be present.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-015",
+    "DataType": "WellBore",
+    "Description": "Operator names must follow a consistent naming standard that will exclude special character.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-016",
+    "DataType": "WellBore",
+    "Description": "Wells must not be loaded with an incorrect coordinate reference system (CRS).",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-017",
+    "DataType": "WellBore",
+    "Description": "Wellbore names must follow a consistent naming standard that excludes special characters and identifies names containing concatenated values from other well header attributes.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-018",
+    "DataType": "WellBore",
+    "Description": "Duplicate wellbores must be identified.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-019",
+    "DataType": "WellBore",
+    "Description": "The API portion of the UWI must be evaluated in relation to other wellbores to identify possible bypasses and distinguish them from sidetracks.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-020",
+    "DataType": "WellBore",
+    "Description": "Lease names must follow a consistent naming standard that will exclude special character.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-021",
+    "DataType": "WellBore",
+    "Description": "The spud date for a bypass must match its sidetrack.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-022",
+    "DataType": "WellBore",
+    "Description": "Bypass wells should have an abandoned and plugged (D&A) status.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-023",
+    "DataType": "WellBore",
+    "Description": "Abandoned wells should not be copied into current source.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-024",
+    "DataType": "WellBore",
+    "Description": "Well status values must follow a consistent naming standard based on a list of standard names.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-025",
+    "DataType": "WellBore",
+    "Description": "TD depth values must be within the expected range for the area.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "Ready"
+  },
+  {
+    "Id": "WB-026",
+    "DataType": "WellBore",
+    "Description": "Spud date, completion date, and rig release date must follow the correct chronological order.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-027",
+    "DataType": "WellBore",
+    "Description": "Wells with deviation surveys must have a bottom-hole location.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-028",
+    "DataType": "WellBore",
+    "Description": "If surface and bottom-hole locations exist, the well must have a deviation survey.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-029",
+    "DataType": "WellBore",
+    "Description": "Surface location must be within the boundaries of the lease identified in the well header.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-030",
+    "DataType": "WellBore",
+    "Description": "When a proposed well is renamed to its real UWI, associated UWI links in current source must also be renamed.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-031",
+    "DataType": "WellBore",
+    "Description": "Bottom-hole location must be comparable with the wellpath.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-032",
+    "DataType": "WellBore",
+    "Description": "Wellbore TD must be comparable with the wellpath TD.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-033",
+    "DataType": "WellBore",
+    "Description": "Distance between surface and bottom-hole locations must be within defined limits.",
+    "Applicability": [ "AllRegions" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresCapability"
+  },
+  {
+    "Id": "WB-034",
+    "DataType": "WellBore",
+    "Description": "Surface location must be within the county boundaries defined by the UWI and/or county attribute.",
+    "Applicability": [ "US" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-035",
+    "DataType": "WellBore",
+    "Description": "Surface location must be within the block boundaries defined by the surface area and block.",
+    "Applicability": [ "Offshore" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-036",
+    "DataType": "WellBore",
+    "Description": "Bottom-hole location must be within the block boundaries defined by the bottom area and block.",
+    "Applicability": [ "Offshore" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-037",
+    "DataType": "WellBore",
+    "Description": "Water depth must be comparable with neighboring wells.",
+    "Applicability": [ "Offshore" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-038",
+    "DataType": "WellBore",
+    "Description": "Water depth must be within the expected range for the area.",
+    "Applicability": [ "Offshore" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-039",
+    "DataType": "WellBore",
+    "Description": "Operator history must be preserved.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-040",
+    "DataType": "WellBore",
+    "Description": "Historical operator must come from the first event and current operator from the last event.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-041",
+    "DataType": "WellBore",
+    "Description": "When only one event can be stored, preserve the deepest TD.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-042",
+    "DataType": "WellBore",
+    "Description": "When only one event can be stored, preserve the formation associated with the deepest TD.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-043",
+    "DataType": "WellBore",
+    "Description": "When only one event can be stored, preserve elevation from the first event, applying the elevation reference priority of KB, DF, then GL.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-044",
+    "DataType": "WellBore",
+    "Description": "Elevation source precedence must be respected: GL must not overwrite KB or DF, and DF must not overwrite KB.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  },
+  {
+    "Id": "WB-045",
+    "DataType": "WellBore",
+    "Description": "When only one event can be stored, preserve the spud date from the first event.",
+    "Applicability": [ "MultiEventDatabase" ],
+    "Source": "VerityDQ",
+    "AssessmentReadiness": "RequiresData"
+  }
+]
+

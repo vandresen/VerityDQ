@@ -50,8 +50,6 @@ public sealed class DataQualityEngineTests
                     RuleName = "Missing ground elevation",
                     RuleDescription = "Ground elevation is required.",
                     RuleFunction = "Completeness",
-                    RuleKey = "C1",
-                    KeyNumber = 1,
                     RuleParameters = "",
                     RuleFilter = ""
                 }
@@ -119,8 +117,6 @@ public sealed class DataQualityEngineTests
                 RuleName = "Missing ground elevation",
                 RuleDescription = "Ground elevation is required.",
                 RuleFunction = "Completeness",
-                RuleKey = "C1",
-                KeyNumber = 1,
                 RuleParameters = "",
                 RuleFilter = ""
             }
@@ -203,8 +199,6 @@ public sealed class DataQualityEngineTests
                 RuleName = "DuplicateLewaseWellname",
                 RuleDescription = null,
                 RuleFunction = "Uniqueness",
-                RuleKey = "U2",
-                KeyNumber = 2,
                 RuleParameters = "LEASE_NAME;WELL_NAME",
                 RuleFilter = null
             }
@@ -304,8 +298,6 @@ public sealed class DataQualityEngineTests
                 RuleName = "DuplicateLewaseWellname",
                 RuleDescription = null,
                 RuleFunction = "Uniqueness",
-                RuleKey = "U2",
-                KeyNumber = 2,
                 RuleParameters = "LEASE_NAME;WELL_NAME",
                 RuleFilter = null
             }
@@ -363,9 +355,7 @@ public sealed class DataQualityEngineTests
                 RuleName = "Elevation not in range",
                 RuleDescription = "",
                 RuleFunction = "ValidityRange",
-                RuleKey = "V1",
-                KeyNumber = 1,
-                RuleParameters = "{MinRange:0, MaxRange:5000}",
+                RuleParameters = """{"MinRange":0,"MaxRange":5000}""",
                 RuleFilter = ""
             }
         }
@@ -659,7 +649,7 @@ public sealed class DataQualityEngineTests
                 RuleType = "Validity",
                 RuleName = "Elevation not in range",
                 RuleFunction = "ValidityRange",
-                RuleParameters = "{MinRange:0, MaxRange:5000}"
+                RuleParameters = """{"MinRange":0,"MaxRange":5000}"""
             }
         }
         };
@@ -718,7 +708,7 @@ public sealed class DataQualityEngineTests
                 RuleType = "Validity",
                 RuleName = "Elevation not in range",
                 RuleFunction = "ValidityRange",
-                RuleParameters = "{MinRange:0, MaxRange:5000}"
+                RuleParameters = """{"MinRange":0,"MaxRange":5000}"""
             }
         }
         };
@@ -852,7 +842,7 @@ public sealed class DataQualityEngineTests
                 RuleType = "Consistency",
                 RuleName = "Inconsistent ground elevation",
                 RuleFunction = "Consistency",
-                RuleParameters = "{Tolerance:0.0001}"
+                RuleParameters = """{"Tolerance":0.0001}"""
             }
         }
         };
@@ -901,7 +891,7 @@ public sealed class DataQualityEngineTests
                 RuleType = "Consistency",
                 RuleName = "Inconsistent ground elevation",
                 RuleFunction = "Consistency",
-                RuleParameters = "{Tolerance:0.0001}"
+                RuleParameters = """{"Tolerance":0.0001}"""
             }
         }
         };
@@ -1156,7 +1146,7 @@ public sealed class DataQualityEngineTests
         var ruleError = report.RuleErrors[0];
 
         Assert.Equal(3, ruleError.RuleId);
-        Assert.Contains("duplicate UWI", ruleError.Message);
+        Assert.Contains("duplicate key", ruleError.Message.ToLowerInvariant());
     }
 
 
@@ -1208,6 +1198,219 @@ public sealed class DataQualityEngineTests
     }
 
 
+
+
+    [Fact]
+    public async Task EvaluateAsync_MarkerPickConsistency_MatchesCompositeKey()
+    {
+        var request = new DataQualityEvaluationRequest
+        {
+            DataType = "MarkerPick",
+            Records = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "HEEBNER",
+                    "UWI": "1001",
+                    "INTERP_ID": "1",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            ReferenceRecords = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "HEEBNER",
+                    "UWI": "1001",
+                    "INTERP_ID": "1",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            Rules = new[]
+            {
+                new DataQualityRule
+                {
+                    Id = 10,
+                    Active = "Y",
+                    DataType = "MarkerPick",
+                    DataAttribute = "DOMINANT_LITHOLOGY",
+                    RuleType = "Consistency",
+                    RuleName = "Consistent lithology",
+                    RuleFunction = "Consistency",
+                    RuleParameters = ""
+                }
+            }
+        };
+
+        var engine = new DataQualityEngine();
+        var report = await engine.EvaluateAsync(request);
+
+        Assert.Empty(report.Findings);
+        Assert.Empty(report.RuleErrors);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_MarkerPickConsistency_DifferentStratUnitDoesNotMatch()
+    {
+        var request = new DataQualityEvaluationRequest
+        {
+            DataType = "MarkerPick",
+            Records = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "HEEBNER",
+                    "UWI": "1001",
+                    "INTERP_ID": "1",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            ReferenceRecords = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "BURLINGTON",
+                    "UWI": "1001",
+                    "INTERP_ID": "1",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            Rules = new[]
+            {
+                new DataQualityRule
+                {
+                    Id = 11,
+                    Active = "Y",
+                    DataType = "MarkerPick",
+                    DataAttribute = "DOMINANT_LITHOLOGY",
+                    RuleType = "Consistency",
+                    RuleName = "Consistent lithology",
+                    RuleFunction = "Consistency",
+                    RuleParameters = ""
+                }
+            }
+        };
+
+        var engine = new DataQualityEngine();
+        var report = await engine.EvaluateAsync(request);
+
+        Assert.Empty(report.RuleErrors);
+        Assert.Single(report.Findings);
+        Assert.Contains("No reference record", report.Findings[0].Description);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_MarkerPickConsistency_DifferentInterpIdDoesNotMatch()
+    {
+        var request = new DataQualityEvaluationRequest
+        {
+            DataType = "MarkerPick",
+            Records = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "HEEBNER",
+                    "UWI": "1001",
+                    "INTERP_ID": "1",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            ReferenceRecords = new[]
+            {
+                CreateRecord("""
+                {
+                    "STRAT_NAME_SET_ID": "US",
+                    "STRAT_UNIT_ID": "HEEBNER",
+                    "UWI": "1001",
+                    "INTERP_ID": "2",
+                    "DOMINANT_LITHOLOGY": "SHALE"
+                }
+                """)
+            },
+            Rules = new[]
+            {
+                new DataQualityRule
+                {
+                    Id = 12,
+                    Active = "Y",
+                    DataType = "MarkerPick",
+                    DataAttribute = "DOMINANT_LITHOLOGY",
+                    RuleType = "Consistency",
+                    RuleName = "Consistent lithology",
+                    RuleFunction = "Consistency",
+                    RuleParameters = ""
+                }
+            }
+        };
+
+        var engine = new DataQualityEngine();
+        var report = await engine.EvaluateAsync(request);
+
+        Assert.Empty(report.RuleErrors);
+        Assert.Single(report.Findings);
+        Assert.Contains("No reference record", report.Findings[0].Description);
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_MarkerPickConsistency_DuplicateCompositeReferenceKeyReturnsRuleError()
+    {
+        const string referenceJson = """
+        {
+            "STRAT_NAME_SET_ID": "US",
+            "STRAT_UNIT_ID": "HEEBNER",
+            "UWI": "1001",
+            "INTERP_ID": "1",
+            "DOMINANT_LITHOLOGY": "SHALE"
+        }
+        """;
+
+        var request = new DataQualityEvaluationRequest
+        {
+            DataType = "MarkerPick",
+            Records = new[]
+            {
+                CreateRecord(referenceJson)
+            },
+            ReferenceRecords = new[]
+            {
+                CreateRecord(referenceJson),
+                CreateRecord(referenceJson)
+            },
+            Rules = new[]
+            {
+                new DataQualityRule
+                {
+                    Id = 13,
+                    Active = "Y",
+                    DataType = "MarkerPick",
+                    DataAttribute = "DOMINANT_LITHOLOGY",
+                    RuleType = "Consistency",
+                    RuleName = "Consistent lithology",
+                    RuleFunction = "Consistency",
+                    RuleParameters = ""
+                }
+            }
+        };
+
+        var engine = new DataQualityEngine();
+        var report = await engine.EvaluateAsync(request);
+
+        Assert.Empty(report.Findings);
+        Assert.Single(report.RuleErrors);
+        Assert.Equal(13, report.RuleErrors[0].RuleId);
+        Assert.Contains("duplicate key",
+            report.RuleErrors[0].Message.ToLowerInvariant());
+    }
 
     private static JsonElement CreateRecord(string json)
     {

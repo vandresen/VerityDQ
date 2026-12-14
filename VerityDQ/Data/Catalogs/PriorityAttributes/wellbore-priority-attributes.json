@@ -1,0 +1,72 @@
+[
+  {
+    "Id": "WB-PA-001",
+    "DataType": "WellBore",
+    "Name": "Wellbore Name",
+    "Description": "Official regulatory well name.",
+    "DataAttributes": [ "WELL_NAME" ],
+    "IsMandatory": true,
+    "DisplayOrder": 1,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-002",
+    "DataType": "WellBore",
+    "Name": "UWI",
+    "Description": "Unique Well Identifier provided by IHS, used as the key for transfers between databases.",
+    "DataAttributes": [ "UWI" ],
+    "IsMandatory": true,
+    "DisplayOrder": 2,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-003",
+    "DataType": "WellBore",
+    "Name": "Surface Location",
+    "Description": "Geographic surface location represented by latitude and longitude or easting and northing, with the coordinate reference system (CRS) identified.",
+    "DataAttributes": [ "SURFACE_LATITUDE", "SURFACE_LONGITUDE" ],
+    "IsMandatory": true,
+    "DisplayOrder": 3,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-004",
+    "DataType": "WellBore",
+    "Name": "Current Elevation",
+    "Description": "Elevation of the well reference point, including specified units and vertical datum.",
+    "DataAttributes": [ "DEPTH_DATUM_ELEV" ],
+    "IsMandatory": true,
+    "DisplayOrder": 4,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-005",
+    "DataType": "WellBore",
+    "Name": "Current Elevation Reference",
+    "Description": "Reference point from which along-hole depths are measured, such as Kelly Bushing (KB) or Rotary Table (RT).",
+    "DataAttributes": [ "DEPTH_DATUM" ],
+    "IsMandatory": true,
+    "DisplayOrder": 5,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-006",
+    "DataType": "WellBore",
+    "Name": "Total Depth (TD)",
+    "Description": "Along-hole depth measured from zero measured depth to the bottom of the hole.",
+    "DataAttributes": [ "FINAL_TD" ],
+    "IsMandatory": true,
+    "DisplayOrder": 6,
+    "Source": "DQM Handbook, page 32"
+  },
+  {
+    "Id": "WB-PA-007",
+    "DataType": "WellBore",
+    "Name": "Spud Date",
+    "Description": "Date of spud or sidetrack kickoff.",
+    "DataAttributes": [ "SPUD_DATE" ],
+    "IsMandatory": true,
+    "DisplayOrder": 7,
+    "Source": "DQM Handbook, page 32"
+  }
+]

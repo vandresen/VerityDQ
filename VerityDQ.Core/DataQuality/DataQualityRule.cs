@@ -19,10 +19,6 @@ public class DataQualityRule
 
     public string RuleFunction { get; set; } = string.Empty;
 
-    public string RuleKey { get; set; } = string.Empty;
-
-    public int KeyNumber { get; set; }
-
     public string RuleParameters { get; set; } = string.Empty;
 
     public string RuleFilter { get; set; } = string.Empty;

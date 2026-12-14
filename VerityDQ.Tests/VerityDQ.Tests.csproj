@@ -20,6 +20,14 @@
     <ProjectReference Include="..\VerityDQ.Core\VerityDQ.Core.csproj" />
   </ItemGroup>
 
+	<ItemGroup>
+		<None Include="..\VerityDQ\Data\Catalogs\FrictionPoints\wellbore-friction-points.json" Link="Data\Catalogs\FrictionPoints\wellbore-friction-points.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\VerityDQ\Data\Catalogs\PriorityAttributes\wellbore-priority-attributes.json" Link="Data\Catalogs\PriorityAttributes\wellbore-priority-attributes.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

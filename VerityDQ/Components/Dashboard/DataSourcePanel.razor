@@ -1,149 +1,101 @@
-﻿@using Microsoft.AspNetCore.Components.Forms
-
-<MudCard Outlined="true" Class="h-100">
+﻿<MudCard Outlined="true" Class="h-100">
     <MudCardContent>
         <MudText Typo="Typo.h6" Class="mb-3">
             Data Sources
         </MudText>
 
-        @* Primary data *@
-        <MudText Typo="Typo.subtitle1">
-            Primary Data
-        </MudText>
+        <MudGrid Spacing="3">
 
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Load WellBore records from a JSON file or SQL Server.
-        </MudText>
+            @* Primary data *@
+            <MudItem xs="12" sm="6">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudText Typo="Typo.subtitle1">Primary</MudText>
 
-        <MudStack Row="true"
-                  AlignItems="AlignItems.Center"
-                  Spacing="2"
-                  Class="mt-3">
+                    @if (RecordCount.HasValue)
+                    {
+                        <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                            @RecordCount.Value.ToString("N0") records
+                        </MudChip>
+                    }
+                </MudStack>
 
-            <InputFile OnChange="OnFileSelected"
-                       accept=".json,application/json"
-                       class="verity-file-input" />
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    WellBore and MarkerPick records.
+                </MudText>
 
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Storage"
-                       OnClick="OnLoadFromPPDM"
-                       Disabled="@IsLoadingDatabase">
-
-                @(IsLoadingDatabase ? "Connecting..." : "Load from PPDM")
-            </MudButton>
-        </MudStack>
-
-        @if (!string.IsNullOrWhiteSpace(FileName))
-        {
-            <MudText Typo="Typo.body2" Class="mt-3">
-                File: @FileName
-            </MudText>
-        }
-
-        @if (RecordCount.HasValue)
-        {
-            <MudChip T="string"
-                     Color="Color.Success"
-                     Size="Size.Small"
-                     Class="mt-2">
-                @RecordCount.Value.ToString("N0") records loaded
-            </MudChip>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(Message))
-        {
-            <MudAlert Severity="Severity.Info" Class="mt-3">
-                @Message
-            </MudAlert>
-        }
-
-        @if (!string.IsNullOrWhiteSpace(DatabaseMessage))
-        {
-            <MudAlert Severity="@DatabaseMessageSeverity" Class="mt-3">
-                @DatabaseMessage
-            </MudAlert>
-        }
-
-        <MudDivider Class="my-4" />
-
-        @* Reference data *@
-        <MudText Typo="Typo.subtitle1">
-            Reference Data
-        </MudText>
-
-        <MudText Typo="Typo.body2" Color="Color.Secondary">
-            Load matching WellBore records from the reference PPDM database
-            or upload a JSON file.
-        </MudText>
-
-        <MudStack Row="true"
-                  AlignItems="AlignItems.Center"
-                  Spacing="2"
-                  Class="mt-3">
-
-            <InputFile OnChange="OnReferenceFileSelected"
-                       accept=".json,application/json"
-                       class="verity-file-input" />
-
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@Icons.Material.Filled.Storage"
-                       OnClick="OnLoadReferenceFromPPDM"
-                       Disabled="@IsLoadingReferenceDatabase">
-
-                @(IsLoadingReferenceDatabase
-                    ? "Connecting..."
-                    : "Load from Reference PPDM")
-            </MudButton>
-
-            @if (ReferenceRecordCount.HasValue)
-            {
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Error"
-                           OnClick="OnClearReferenceData">
-                    Clear
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Storage"
+                           OnClick="OnLoadFromPPDM"
+                           Disabled="@IsLoadingDatabase">
+                    @(IsLoadingDatabase ? "Connecting..." : "Load from PPDM")
                 </MudButton>
-            }
 
-        </MudStack>
+                @if (!string.IsNullOrWhiteSpace(DatabaseMessage))
+                {
+                    <MudAlert Severity="@DatabaseMessageSeverity"
+                              Dense="true"
+                              Class="mt-3">
+                        @DatabaseMessage
+                    </MudAlert>
+                }
+            </MudItem>
 
-        @if (!string.IsNullOrWhiteSpace(ReferenceFileName))
-        {
-            <MudText Typo="Typo.body2" Class="mt-3">
-                File: @ReferenceFileName
-            </MudText>
-        }
+            @* Reference data *@
+            <MudItem xs="12" sm="6">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudText Typo="Typo.subtitle1">Reference</MudText>
 
-        @if (ReferenceRecordCount.HasValue)
-        {
-            <MudChip T="string"
-                     Color="Color.Success"
-                     Size="Size.Small"
-                     Class="mt-2">
-                @ReferenceRecordCount.Value.ToString("N0") reference records loaded
-            </MudChip>
-        }
+                    @if (ReferenceRecordCount.HasValue)
+                    {
+                        <MudChip T="string" Color="Color.Success" Size="Size.Small">
+                            @ReferenceRecordCount.Value.ToString("N0") records
+                        </MudChip>
+                    }
+                </MudStack>
 
-        @if (!string.IsNullOrWhiteSpace(ReferenceMessage))
-        {
-            <MudAlert Severity="@ReferenceMessageSeverity" Class="mt-3">
-                @ReferenceMessage
-            </MudAlert>
-        }
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                    Matching records from the reference database.
+                </MudText>
 
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Filled.Storage"
+                               OnClick="OnLoadReferenceFromPPDM"
+                               Disabled="@IsLoadingReferenceDatabase">
+                        @(IsLoadingReferenceDatabase
+                            ? "Connecting..."
+                            : "Load from Reference")
+                    </MudButton>
+
+                    @if (ReferenceRecordCount.HasValue)
+                    {
+                        <MudButton Variant="Variant.Text"
+                                   Color="Color.Error"
+                                   OnClick="OnClearReferenceData">
+                            Clear
+                        </MudButton>
+                    }
+                </MudStack>
+
+                @if (!string.IsNullOrWhiteSpace(ReferenceMessage))
+                {
+                    <MudAlert Severity="@ReferenceMessageSeverity"
+                              Dense="true"
+                              Class="mt-3">
+                        @ReferenceMessage
+                    </MudAlert>
+                }
+            </MudItem>
+
+        </MudGrid>
     </MudCardContent>
 </MudCard>
 
 @code {
     [Parameter]
-    public EventCallback<InputFileChangeEventArgs> OnFileSelected { get; set; }
-
-    [Parameter]
     public EventCallback OnLoadFromPPDM { get; set; }
-
-    [Parameter]
-    public EventCallback<InputFileChangeEventArgs> OnReferenceFileSelected { get; set; }
 
     [Parameter]
     public EventCallback OnLoadReferenceFromPPDM { get; set; }
@@ -158,13 +110,7 @@
     public bool IsLoadingReferenceDatabase { get; set; }
 
     [Parameter]
-    public string? FileName { get; set; }
-
-    [Parameter]
     public int? RecordCount { get; set; }
-
-    [Parameter]
-    public string? Message { get; set; }
 
     [Parameter]
     public string? DatabaseMessage { get; set; }
@@ -172,9 +118,6 @@
     [Parameter]
     public Severity DatabaseMessageSeverity { get; set; }
         = Severity.Info;
-
-    [Parameter]
-    public string? ReferenceFileName { get; set; }
 
     [Parameter]
     public int? ReferenceRecordCount { get; set; }

@@ -1,7 +1,5 @@
-﻿
-@page "/"
-@using System.Text.Json
-@using Microsoft.AspNetCore.Components.Forms
+﻿@page "/"
+
 @using VerityDQ.Core.DataQuality
 @using VerityDQ.Application.Abstractions
 @inject IDataQualityRuleProvider RuleProvider
@@ -11,9 +9,12 @@
 @using VerityDQ.Application.Models
 @using VerityDQ.Components.Dialogs
 @using VerityDQ.Components.Dashboard
+@using VerityDQ.Application.Profiling;
 @inject ILocalStorageService LocalStorage
 @inject IDialogService DialogService
-@inject IWellBoreDataProvider WellBoreDataProvider
+@inject IPPDMDataProvider PPDMDataProvider
+@inject IDataQualityRuleAgent RuleAgent
+@inject DataQualityProfiler Profiler
 
 
 <PageTitle>VerityDQ - Data Quality Dashboard</PageTitle>
@@ -45,29 +46,128 @@
     <MudGrid Spacing="3" Class="mb-4">
 
         <MudItem xs="12" md="7">
-            <DataSourcePanel OnFileSelected="LoadDataFile"
-                             OnLoadFromPPDM="LoadFromPPDM"
-                             OnReferenceFileSelected="LoadReferenceFile"
+            <DataSourcePanel OnLoadFromPPDM="LoadFromPPDM"
                              OnLoadReferenceFromPPDM="LoadReferenceFromPPDM"
                              OnClearReferenceData="ClearReferenceData"
                              IsLoadingDatabase="@isLoadingDatabase"
                              IsLoadingReferenceDatabase="@isLoadingReferenceDatabase"
-                             FileName="@fileName"
                              RecordCount="@(records?.Count)"
-                             ReferenceFileName="@referenceFileName"
                              ReferenceRecordCount="@(referenceRecords?.Count)"
-                             Message="@message"
                              DatabaseMessage="@databaseMessage"
+                             DatabaseMessageSeverity="@databaseMessageSeverity"
                              ReferenceMessage="@referenceMessage"
-                             ReferenceMessageSeverity="@referenceMessageSeverity"
-                             DatabaseMessageSeverity="@databaseMessageSeverity" />
+                             ReferenceMessageSeverity="@referenceMessageSeverity" />
         </MudItem>
 
         <MudItem xs="12" md="5">
-            <RulesPanel Rules="@rules" />
+            <MudStack Spacing="2">
+                <RulesPanel Rules="@rules" />
+
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Filled.AutoAwesome"
+                           OnClick="DiscoverRules"
+                           Disabled="@(records is null || records.Count == 0 || isDiscoveringRules)">
+                    @(isDiscoveringRules ? "Discovering Rules..." : "Discover Rules")
+                </MudButton>
+
+                @if (!string.IsNullOrWhiteSpace(ruleDiscoveryError))
+                {
+                    <MudAlert Severity="Severity.Error"
+                              Dense="true"
+                              ShowCloseIcon="true"
+                              CloseIconClicked="@(() => ruleDiscoveryError = null)">
+                        @ruleDiscoveryError
+                    </MudAlert>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(ruleSaveMessage))
+                {
+                    <MudAlert Severity="Severity.Success"
+                              Dense="true"
+                              ShowCloseIcon="true"
+                              CloseIconClicked="@(() => ruleSaveMessage = null)">
+                        @ruleSaveMessage
+                    </MudAlert>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(ruleSaveError))
+                {
+                    <MudAlert Severity="Severity.Error"
+                              Dense="true"
+                              ShowCloseIcon="true"
+                              CloseIconClicked="@(() => ruleSaveError = null)">
+                        @ruleSaveError
+                    </MudAlert>
+                }
+            </MudStack>
         </MudItem>
 
     </MudGrid>
+
+    @* AI proposed rules *@
+    @if (proposedRules.Count > 0)
+    {
+        <MudPaper Class="pa-4 mt-4" Outlined="true">
+            <MudStack Row="true"
+                      AlignItems="AlignItems.Center"
+                      Justify="Justify.SpaceBetween"
+                      Class="mb-2">
+                <div>
+                    <MudText Typo="Typo.h6">
+                        AI Proposed Rules (@proposedRules.Count)
+                    </MudText>
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">
+                        Accepting these proposals will replace all existing
+                        @proposedRules[0].DataType rules with the proposed rules.
+                    </MudText>
+                </div>
+
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Text"
+                               Disabled="@isSavingProposedRules"
+                               OnClick="DiscardProposedRules">
+                        Discard
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               StartIcon="@Icons.Material.Filled.Check"
+                               Disabled="@isSavingProposedRules"
+                               OnClick="AcceptAllProposedRules">
+                        @(isSavingProposedRules ? "Saving..." : "Accept All")
+                    </MudButton>
+                </MudStack>
+            </MudStack>
+
+            <MudTable Items="@proposedRules"
+                      Dense="true"
+                      Hover="true"
+                      Elevation="0"
+                      FixedHeader="true"
+                      Style="max-height: 360px; overflow-y: auto;">
+                <HeaderContent>
+                    <MudTh>Rule</MudTh>
+                    <MudTh>Dimension</MudTh>
+                    <MudTh>Attribute</MudTh>
+                    <MudTh>Function</MudTh>
+                    <MudTh>Parameters</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Rule">
+                        <MudText Typo="Typo.subtitle2">@context.RuleName</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @context.RuleDescription
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Dimension">@context.RuleType</MudTd>
+                    <MudTd DataLabel="Attribute">@context.DataAttribute</MudTd>
+                    <MudTd DataLabel="Function">@context.RuleFunction</MudTd>
+                    <MudTd DataLabel="Parameters">@context.RuleParameters</MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    }
 
     @* Evaluation action *@
     <EvaluationPanel CanEvaluate="@(records is not null &&
@@ -79,67 +179,51 @@
                      OnEvaluate="RunDataQuality" />
 
     @* Evaluation results *@
-    @if (report is not null)
+    @if (report is not null || markerPickReport is not null)
     {
-        <MudText Typo="Typo.h5" Class="mb-3">
-            Evaluation Results
-        </MudText>
+        <MudPaper Class="mt-4" Outlined="true">
+            <MudTabs Elevation="0" Rounded="true" PanelClass="pa-4">
 
-        @* Summary metrics *@
-        <MudGrid Spacing="3" Class="mb-4">
+                @if (report is not null)
+                {
+                    <MudTabPanel Text="WellBore"
+                                 BadgeData="@report.TotalFindings"
+                                 BadgeColor="@(report.TotalFindings > 0 ? Color.Error : Color.Success)">
+                        <EvaluationResults Report="@report" />
 
-            <MetricCard Title="Records Evaluated"
-            Value="@report.RecordsEvaluated.ToString("N0")" />
+                        @* AI analysis remains associated with the WellBore report *@
+                        <AiAnalysis IsExplaining="@isExplaining"
+                                    Explanation="@aiExplanation"
+                                    Error="@aiError"
+                                    OnAnalyze="ExplainReport" />
+                    </MudTabPanel>
+                }
 
-            <MetricCard Title="With Issues"
-                        Value="@report.RecordsWithIssues.ToString("N0")"
-                        ValueColor="Color.Error" />
+                @if (markerPickReport is not null)
+                {
+                    <MudTabPanel Text="MarkerPick"
+                                 BadgeData="@markerPickReport.TotalFindings"
+                                 BadgeColor="@(markerPickReport.TotalFindings > 0 ? Color.Error : Color.Success)">
+                        <EvaluationResults Report="@markerPickReport" />
+                    </MudTabPanel>
+                }
 
-            <MetricCard Title="Passed"
-                        Value="@report.RecordsPassed.ToString("N0")"
-                        ValueColor="@(report.RecordsPassed > 0 ? Color.Success : Color.Error)" />
+            </MudTabs>
+        </MudPaper>
+    }
 
-            <MetricCard Title="Findings"
-                        Value="@report.TotalFindings.ToString("N0")" />
-
-            <MetricCard Title="Pass Rate"
-                        Value="@($"{report.PassRate:F2}%")"
-                        ValueColor="@(report.PassRate >= 95 ? Color.Success :
-                         report.PassRate >= 80 ? Color.Warning :
-                         Color.Error)" />
-
-        </MudGrid>
-
-        @* Dimension coverage *@
-        <DimensionCoverage Statistics="@report.DimensionStatistics" />
-
-        @* Rule statistics *@
-        <RuleStatistics Statistics="@report.RuleStatistics"
-                        RuleErrors="@report.RuleErrors" />
-
-        @* Detailed findings and rule errors *@
-        <EvaluationDetails Findings="@report.Findings"
-                           RuleErrors="@report.RuleErrors" />
-
-        @* AI analysis *@
-        <AiAnalysis IsExplaining="@isExplaining"
-                    Explanation="@aiExplanation"
-                    Error="@aiError"
-                    OnAnalyze="ExplainReport" />
-            }
-
-        </MudContainer>
+</MudContainer>
 
 @code {
-    private const long MaxFileSize = 10 * 1024 * 1024;
-
     private List<DataQualityRule>? rules;
+    private List<DataQualityRule> proposedRules = new();
+    private bool isDiscoveringRules;
+    private string? ruleDiscoveryError;
     private List<JsonElement>? records;
-
-    private string? fileName;
-    private string? message;
+    private List<JsonElement> markerPicks = new();
 
     private DataQualityReport? report;
+    private DataQualityReport? markerPickReport;
     private bool isEvaluating;
     private string? evaluationError;
 
@@ -152,17 +236,23 @@
     private Severity databaseMessageSeverity = Severity.Info;
 
     private List<JsonElement>? referenceRecords;
-    private string? referenceFileName;
+    private List<JsonElement>? referenceMarkerPicks;
     private string? referenceMessage;
     private Severity referenceMessageSeverity = Severity.Info;
 
     private bool isLoadingReferenceDatabase;
 
+    private bool isSavingProposedRules;
+    private string? ruleSaveMessage;
+    private string? ruleSaveError;
+
     private const string SettingsKey = "VerityDQ.UserSettings";
 
     protected override async Task OnInitializedAsync()
     {
-        rules = (await RuleProvider.GetRulesAsync("WellBore")).ToList();
+        rules = (await RuleProvider.GetRulesAsync("WellBore"))
+        .Concat(await RuleProvider.GetRulesAsync("MarkerPick"))
+        .ToList();
     }
 
     private void ResetEvaluationState()
@@ -171,49 +261,7 @@
         aiExplanation = null;
         aiError = null;
         evaluationError = null;
-    }
-
-    private async Task LoadDataFile(InputFileChangeEventArgs e)
-    {
-        ResetReferenceData();
-        ResetEvaluationState();
-
-        records = null;
-        fileName = e.File.Name;
-        message = null;
-        databaseMessage = null;
-
-        try
-        {
-            await using var stream = e.File.OpenReadStream(MaxFileSize);
-
-            using var document = await JsonDocument.ParseAsync(stream);
-
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                message = "Invalid JSON format. Expected an array of records.";
-                return;
-            }
-
-            records = document.RootElement
-                .EnumerateArray()
-                .Select(record => record.Clone())
-                .ToList();
-
-            message = "Data file loaded successfully.";
-        }
-        catch (JsonException ex)
-        {
-            message = $"Invalid JSON: {ex.Message}";
-        }
-        catch (IOException ex)
-        {
-            message = $"Unable to read file: {ex.Message}";
-        }
-        catch (InvalidOperationException ex)
-        {
-            message = $"Unable to load file: {ex.Message}";
-        }
+        markerPickReport = null;
     }
 
     private async Task RunDataQuality()
@@ -236,16 +284,51 @@
             var request = new DataQualityEvaluationRequest
             {
                 DataType = "WellBore",
+
                 Records = records,
+
                 ReferenceRecords = referenceRecords ?? new List<JsonElement>(),
-                Rules = rules
+
+                ChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["MarkerPick"] = markerPicks
+                },
+
+                ReferenceChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["MarkerPick"] =
+                    referenceMarkerPicks ?? new List<JsonElement>()
+                },
+
+                Rules = rules.ForDataType("WellBore")
             };
 
             report = await Engine.EvaluateAsync(request);
+
+            // Evaluate MarkerPick records separately.
+            if (markerPicks.Count > 0)
+            {
+                var markerPickRequest = new DataQualityEvaluationRequest
+                {
+                    DataType = "MarkerPick",
+                    Records = markerPicks,
+                    ReferenceRecords =
+                        referenceMarkerPicks ?? new List<JsonElement>(),
+                    Rules = rules.ForDataType("MarkerPick")
+                };
+
+                markerPickReport =
+                    await Engine.EvaluateAsync(markerPickRequest);
+            }
+            else
+            {
+                markerPickReport = null;
+            }
         }
         catch (Exception ex)
         {
             report = null;
+            markerPickReport = null;
             evaluationError = $"Data quality evaluation failed: {ex.Message}";
         }
         finally
@@ -334,8 +417,7 @@
         databaseMessageSeverity = Severity.Info;
 
         records = null;
-        fileName = null;
-        message = null;
+        markerPicks.Clear();
 
         try
         {
@@ -346,54 +428,28 @@
                 throw new InvalidOperationException(
                     "Please configure your database connection first.");
 
-            if (string.IsNullOrWhiteSpace(settings.Server) ||
-                string.IsNullOrWhiteSpace(settings.Database))
-            {
-                throw new InvalidOperationException(
-                    "SQL Server and database are required.");
-            }
-
-            var connectionBuilder =
-                new Microsoft.Data.SqlClient.SqlConnectionStringBuilder
-                {
-                    DataSource = settings.Server,
-                    InitialCatalog = settings.Database,
-                    TrustServerCertificate = settings.TrustServerCertificate,
-                    Encrypt = true,
-                    ConnectTimeout = 15
-                };
-
-            if (settings.AuthenticationType == "Windows")
-            {
-                connectionBuilder.IntegratedSecurity = true;
-            }
-            else
-            {
-                if (string.IsNullOrWhiteSpace(settings.UserName) ||
-                    string.IsNullOrWhiteSpace(settings.Password))
-                {
-                    throw new InvalidOperationException(
-                        "SQL Server username and password are required.");
-                }
-
-                connectionBuilder.UserID = settings.UserName;
-                connectionBuilder.Password = settings.Password;
-            }
+            var connectionString = settings.BuildPrimaryConnectionString();
 
             var loadedRecords =
-                await WellBoreDataProvider.GetWellBoresAsync(
-                    connectionBuilder.ConnectionString);
+                await PPDMDataProvider.GetWellBoresAsync(connectionString);
 
             records = loadedRecords.ToList();
 
-            databaseMessage =
-                $"Successfully loaded {records.Count:N0} WellBore records from {settings.Database}.dbo.WELL.";
+            var loadedMarkerPicks = await PPDMDataProvider.GetRecordsAsync(
+                connectionString, "MarkerPick");
+
+            markerPicks = loadedMarkerPicks.ToList();
+
+            databaseMessage = $"Successfully loaded {records.Count:N0} WellBore records and " +
+                              $"{markerPicks.Count:N0} MarkerPick records from {settings.Database}.";
 
             databaseMessageSeverity = Severity.Success;
         }
         catch (Exception ex)
         {
             records = null;
+            markerPicks.Clear();
+
             databaseMessage = $"Database loading failed: {ex.Message}";
             databaseMessageSeverity = Severity.Error;
         }
@@ -409,21 +465,13 @@
             return;
 
         ResetReferenceData();
-        if (isLoadingReferenceDatabase)
-            return;
-
         ResetEvaluationState();
-
-        referenceRecords = null;
-        referenceFileName = null;
-        referenceMessage = null;
-        referenceMessageSeverity = Severity.Info;
 
         isLoadingReferenceDatabase = true;
 
         try
         {
-            // Primary records must already be loaded.
+            // Primary WellBore records must already be loaded.
             if (records is null || records.Count == 0)
             {
                 throw new InvalidOperationException(
@@ -439,86 +487,80 @@
                     "Please configure the reference database in Settings.");
             }
 
-            if (string.IsNullOrWhiteSpace(settings.ReferenceServer) ||
-                string.IsNullOrWhiteSpace(settings.ReferenceDatabase))
-            {
-                throw new InvalidOperationException(
-                    "Reference SQL Server and database are required. Please configure them in Settings.");
-            }
-
-            // Extract distinct UWIs from the primary records.
-            var uwis = records
+            // Extract distinct UWIs from primary WellBores.
+            var wellUwis = records
                 .Select(GetUwi)
                 .Where(uwi => !string.IsNullOrWhiteSpace(uwi))
                 .Select(uwi => uwi!)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
 
-            if (uwis.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "No UWI values were found in the primary records.");
-            }
+            // Extract distinct UWIs from primary MarkerPicks.
+            var markerPickUwis = markerPicks
+                .Select(GetUwi)
+                .Where(uwi => !string.IsNullOrWhiteSpace(uwi))
+                .Select(uwi => uwi!)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
 
-            // Build the reference database connection.
-            var connectionBuilder =
-                new Microsoft.Data.SqlClient.SqlConnectionStringBuilder
-                {
-                    DataSource = settings.ReferenceServer,
-                    InitialCatalog = settings.ReferenceDatabase,
-                    TrustServerCertificate = settings.ReferenceTrustServerCertificate,
-                    Encrypt = true,
-                    ConnectTimeout = 15
-                };
+            var referenceConnectionString = settings.BuildReferenceConnectionString();
 
-            if (settings.ReferenceAuthenticationType == "Windows")
-            {
-                connectionBuilder.IntegratedSecurity = true;
-            }
-            else
-            {
-                if (string.IsNullOrWhiteSpace(settings.ReferenceUserName) ||
-                    string.IsNullOrWhiteSpace(settings.ReferencePassword))
-                {
-                    throw new InvalidOperationException(
-                        "Reference database username and password are required.");
-                }
+            // Load reference WellBores.
+            var loadedWellBores =
+                await PPDMDataProvider.GetWellBoresByUwiAsync(
+                    referenceConnectionString,
+                    wellUwis);
 
-                connectionBuilder.UserID = settings.ReferenceUserName;
-                connectionBuilder.Password = settings.ReferencePassword;
-            }
+            referenceRecords = loadedWellBores.ToList();
 
-            // Retrieve only records matching the primary UWIs.
-            var loadedRecords =
-                await WellBoreDataProvider.GetWellBoresByUwiAsync(
-                    connectionBuilder.ConnectionString,
-                    uwis);
+            // Load reference MarkerPicks.
+            var loadedMarkerPicks =
+                await PPDMDataProvider.GetRecordsByUwiAsync(
+                    referenceConnectionString,
+                    "MarkerPick",
+                    markerPickUwis);
 
-            referenceRecords = loadedRecords.ToList();
+            referenceMarkerPicks = loadedMarkerPicks.ToList();
 
-            // Determine how many primary UWIs were not found.
-            var referenceUwis = referenceRecords
+            // Determine missing WellBore UWIs.
+            var referenceWellUwis = referenceRecords
                 .Select(GetUwi)
                 .Where(uwi => !string.IsNullOrWhiteSpace(uwi))
                 .ToHashSet(StringComparer.Ordinal);
 
-            var missingCount = uwis.Count(
-                uwi => !referenceUwis.Contains(uwi));
+            var missingWellUwis = wellUwis.Count(
+                uwi => !referenceWellUwis.Contains(uwi));
+
+            // Determine missing MarkerPick UWIs.
+            var referenceMarkerPickUwis = referenceMarkerPicks
+                .Select(GetUwi)
+                .Where(uwi => !string.IsNullOrWhiteSpace(uwi))
+                .ToHashSet(StringComparer.Ordinal);
+
+            var missingMarkerPickUwis = markerPickUwis.Count(
+                uwi => !referenceMarkerPickUwis.Contains(uwi));
 
             referenceMessage =
-                $"Loaded {referenceRecords.Count:N0} reference records " +
-                $"for {uwis.Count:N0} primary UWIs from " +
-                $"{settings.ReferenceDatabase}.dbo.WELL. " +
-                $"{missingCount:N0} primary UWIs were not found.";
+                $"Loaded {referenceRecords.Count:N0} reference WellBores " +
+                $"for {wellUwis.Count:N0} primary WellBore UWIs " +
+                $"({missingWellUwis:N0} missing), and " +
+                $"{referenceMarkerPicks.Count:N0} reference MarkerPicks " +
+                $"for {markerPickUwis.Count:N0} primary MarkerPick UWIs " +
+                $"({missingMarkerPickUwis:N0} missing).";
 
-            referenceMessageSeverity = missingCount == 0
-                ? Severity.Success
-                : Severity.Warning;
+            referenceMessageSeverity =
+                missingWellUwis == 0 && missingMarkerPickUwis == 0
+                    ? Severity.Success
+                    : Severity.Warning;
         }
         catch (Exception ex)
         {
             referenceRecords = null;
-            referenceMessage = $"Reference database loading failed: {ex.Message}";
+            referenceMarkerPicks = null;
+
+            referenceMessage =
+                $"Reference database loading failed: {ex.Message}";
+
             referenceMessageSeverity = Severity.Error;
         }
         finally
@@ -527,52 +569,10 @@
         }
     }
 
-    private async Task LoadReferenceFile(InputFileChangeEventArgs e)
-    {
-        ResetEvaluationState();
-        ResetReferenceData();
-
-        try
-        {
-            await using var stream = e.File.OpenReadStream(MaxFileSize);
-
-            using var document = await JsonDocument.ParseAsync(stream);
-
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                referenceMessage = "Expected a JSON array of records.";
-                referenceMessageSeverity = Severity.Error;
-                return;
-            }
-
-            referenceRecords = document.RootElement
-                .EnumerateArray()
-                .Select(record => record.Clone())
-                .ToList();
-
-            referenceFileName = e.File.Name;
-
-            ResetEvaluationState();
-
-            referenceMessage =
-                $"Successfully loaded {referenceRecords.Count:N0} reference records.";
-
-            referenceMessageSeverity = Severity.Success;
-        }
-        catch (Exception ex) when (
-            ex is JsonException ||
-            ex is IOException ||
-            ex is InvalidOperationException)
-        {
-            referenceMessage = ex.Message;
-            referenceMessageSeverity = Severity.Error;
-        }
-    }
-
     private void ClearReferenceData()
     {
-        referenceRecords = null;
-        referenceFileName = null;
+        ResetReferenceData();
+
         referenceMessage = "Reference data cleared.";
         referenceMessageSeverity = Severity.Info;
 
@@ -606,9 +606,110 @@
     private void ResetReferenceData()
     {
         referenceRecords = null;
-        referenceFileName = null;
+        referenceMarkerPicks = null;
+
         referenceMessage = null;
         referenceMessageSeverity = Severity.Info;
+    }
+
+    private async Task DiscoverRules()
+    {
+        if (records is null || records.Count == 0 || isDiscoveringRules) return;
+
+        isDiscoveringRules = true;
+        proposedRules.Clear();
+        ruleDiscoveryError = null;
+
+        try
+        {
+            var settings = await LocalStorage.GetItemAsync<UserConnectionSettings>(SettingsKey);
+
+            if (settings is null || string.IsNullOrWhiteSpace(settings.OpenAIApiKey))
+                throw new InvalidOperationException("Please enter your OpenAI API key in Database Settings.");
+
+            var attributes = records[0].EnumerateObject().Select(p => p.Name).ToList();
+            var wellBoreRules = rules.ForDataType("WellBore");
+
+            if (!DataTypeDefinitions.TryGetKeyAttributes("WellBore", out var keyAttributes))
+                throw new InvalidOperationException("Key definitions not found for WellBore.");
+
+            var dataProfile = Profiler.Profile("WellBore", records, attributes);
+
+            var generatedRules = await RuleAgent.GenerateRulesAsync("WellBore", dataProfile, wellBoreRules, attributes, keyAttributes,
+                referenceRecords is { Count: > 0 }, settings.OpenAIApiKey, settings.OpenAIModel);
+
+            proposedRules = generatedRules.ToList();
+        }
+        catch (Exception ex)
+        {
+            ruleDiscoveryError = ex.Message;
+        }
+        finally
+        {
+            isDiscoveringRules = false;
+        }
+    }
+
+    private async Task AcceptAllProposedRules()
+    {
+        if (isSavingProposedRules ||
+            rules is null ||
+            proposedRules.Count == 0)
+            return;
+
+        isSavingProposedRules = true;
+        ruleSaveMessage = null;
+        ruleSaveError = null;
+
+        var dataType = proposedRules[0].DataType;
+        var acceptedRules = proposedRules.ToList();
+
+        try
+        {
+            if (acceptedRules.Any(r => !string.Equals(
+                r.DataType, dataType, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new InvalidOperationException(
+                    "The proposed rules contain more than one data type.");
+            }
+
+            foreach (var rule in acceptedRules)
+                rule.Active = "Y";
+
+            await RuleProvider.SaveRulesAsync(acceptedRules);
+
+            // Update the in-memory collection to match the saved rules.
+            rules.RemoveAll(r => string.Equals(
+                r.DataType, dataType, StringComparison.OrdinalIgnoreCase));
+
+            rules.AddRange(acceptedRules);
+
+            proposedRules.Clear();
+
+            ruleSaveMessage =
+                $"Successfully replaced the {dataType} rules with {acceptedRules.Count} accepted rules.";
+
+            ResetEvaluationState();
+        }
+        catch (Exception ex)
+        {
+            foreach (var rule in acceptedRules)
+            {
+                rule.Active = "N";
+                rule.Id = 0;
+            }
+
+            ruleSaveError = $"Unable to save proposed rules: {ex.Message}";
+        }
+        finally
+        {
+            isSavingProposedRules = false;
+        }
+    }
+
+    private void DiscardProposedRules()
+    {
+        proposedRules.Clear();
     }
 
 }

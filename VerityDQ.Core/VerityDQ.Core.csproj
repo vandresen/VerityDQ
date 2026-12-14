@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <Folder Include="Agents\" />
-    <Folder Include="Rules\" />
   </ItemGroup>
 
 </Project>
