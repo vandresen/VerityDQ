@@ -15,7 +15,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ClassLibrary1\VerityDQ.Core.csproj" />
     <ProjectReference Include="..\VerityDQ.Application\VerityDQ.Application.csproj" />
     <ProjectReference Include="..\VerityDQ.Core\VerityDQ.Core.csproj" />
   </ItemGroup>

@@ -6,7 +6,7 @@
     "DataAttribute": "PICK_DEPTH",
     "RuleType": "Completeness",
     "RuleName": "Missing pick value",
-    "RuleDescription": "Ground elevation must be populated.",
+    "RuleDescription": "A marker pick must be populated.",
     "RuleFunction": "Completeness",
     "RuleParameters": "",
     "RuleFilter": ""
@@ -21,78 +21,6 @@
     "RuleDescription": "Marker pick depth must equal to reference source.",
     "RuleFunction": "Consistency",
     "RuleParameters": "{\u0022Tolerance\u0022:0.0001}",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 314,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "LEASE_NAME",
-    "RuleType": "Completeness",
-    "RuleName": "Missing lease name",
-    "RuleDescription": "Lease name is a priority attribute and must be populated with a meaningful value to support lease identification and reporting.",
-    "RuleFunction": "Completeness",
-    "RuleParameters": "",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 315,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "OPERATOR",
-    "RuleType": "Completeness",
-    "RuleName": "Missing operator",
-    "RuleDescription": "Operator name must be populated as it is critical for operational accountability and regulatory compliance.",
-    "RuleFunction": "Completeness",
-    "RuleParameters": "",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 316,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "ASSIGNED_FIELD",
-    "RuleType": "Completeness",
-    "RuleName": "Missing assigned field",
-    "RuleDescription": "Assigned field must be populated to enable proper classification and reporting of wellbores in their respective fields.",
-    "RuleFunction": "Completeness",
-    "RuleParameters": "",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 317,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "CURRENT_STATUS",
-    "RuleType": "Completeness",
-    "RuleName": "Missing current status",
-    "RuleDescription": "Current well status is mandatory for tracking operational state and lifecycle management of the wellbore.",
-    "RuleFunction": "Completeness",
-    "RuleParameters": "",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 318,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "FINAL_TD",
-    "RuleType": "Validity",
-    "RuleName": "Total depth within provisional range",
-    "RuleDescription": "Total depth must be within the observed range 125 to 5310 as provisional limits based on profile data to detect outliers or invalid depths.",
-    "RuleFunction": "ValidityRange",
-    "RuleParameters": "{\u0022MinRange\u0022:125,\u0022MaxRange\u0022:5310}",
-    "RuleFilter": ""
-  },
-  {
-    "Id": 319,
-    "Active": "Y",
-    "DataType": "WellBore",
-    "DataAttribute": "DEPTH_DATUM_ELEV",
-    "RuleType": "Validity",
-    "RuleName": "Elevation must be within provisional range",
-    "RuleDescription": "Elevation must be between 860 and 2965 based on observed profile data as provisional limits to identify elevation values outside expected boundaries.",
-    "RuleFunction": "ValidityRange",
-    "RuleParameters": "{\u0022MinRange\u0022:860,\u0022MaxRange\u0022:2965}",
     "RuleFilter": ""
   }
 ]

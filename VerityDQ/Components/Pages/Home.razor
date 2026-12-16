@@ -1,15 +1,8 @@
 ﻿@page "/"
 
-@using VerityDQ.Core.DataQuality
-@using VerityDQ.Application.Abstractions
 @inject IDataQualityRuleProvider RuleProvider
 @inject IDataQualityEngine Engine
 @inject IDataQualityAssistant Assistant
-@using Blazored.LocalStorage
-@using VerityDQ.Application.Models
-@using VerityDQ.Components.Dialogs
-@using VerityDQ.Components.Dashboard
-@using VerityDQ.Application.Profiling;
 @inject ILocalStorageService LocalStorage
 @inject IDialogService DialogService
 @inject IPPDMDataProvider PPDMDataProvider
@@ -63,14 +56,27 @@
             <MudStack Spacing="2">
                 <RulesPanel Rules="@rules" />
 
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           FullWidth="true"
-                           StartIcon="@Icons.Material.Filled.AutoAwesome"
-                           OnClick="DiscoverRules"
-                           Disabled="@(records is null || records.Count == 0 || isDiscoveringRules)">
-                    @(isDiscoveringRules ? "Discovering Rules..." : "Discover Rules")
-                </MudButton>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudSelect T="string"
+                               @bind-Value="discoveryDataType"
+                               Label="Data type"
+                               Dense="true"
+                               Variant="Variant.Outlined"
+                               Style="max-width: 170px;"
+                               Disabled="@isDiscoveringRules">
+                        <MudSelectItem Value="@("WellBore")">WellBore</MudSelectItem>
+                        <MudSelectItem Value="@("MarkerPick")">MarkerPick</MudSelectItem>
+                    </MudSelect>
+
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Class="flex-grow-1"
+                               StartIcon="@Icons.Material.Filled.AutoAwesome"
+                               OnClick="DiscoverRules"
+                               Disabled="@(GetRecordsFor(discoveryDataType) is not { Count: > 0 } || isDiscoveringRules)">
+                        @(isDiscoveringRules ? "Discovering Rules..." : "Discover Rules")
+                    </MudButton>
+                </MudStack>
 
                 @if (!string.IsNullOrWhiteSpace(ruleDiscoveryError))
                 {
@@ -79,6 +85,16 @@
                               ShowCloseIcon="true"
                               CloseIconClicked="@(() => ruleDiscoveryError = null)">
                         @ruleDiscoveryError
+                    </MudAlert>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(ruleDiscoveryInfo))
+                {
+                    <MudAlert Severity="Severity.Info"
+                              Dense="true"
+                              ShowCloseIcon="true"
+                              CloseIconClicked="@(() => ruleDiscoveryInfo = null)">
+                        @ruleDiscoveryInfo
                     </MudAlert>
                 }
 
@@ -182,7 +198,7 @@
     @if (report is not null || markerPickReport is not null)
     {
         <MudPaper Class="mt-4" Outlined="true">
-            <MudTabs Elevation="0" Rounded="true" PanelClass="pa-4">
+            <MudTabs Elevation="0" Rounded="true" TabPanelsClass="pa-4">
 
                 @if (report is not null)
                 {
@@ -205,6 +221,11 @@
                                  BadgeData="@markerPickReport.TotalFindings"
                                  BadgeColor="@(markerPickReport.TotalFindings > 0 ? Color.Error : Color.Success)">
                         <EvaluationResults Report="@markerPickReport" />
+
+                        <AiAnalysis IsExplaining="@isExplainingMarkerPick"
+                                    Explanation="@markerPickExplanation"
+                                    Error="@markerPickAiError"
+                                    OnAnalyze="ExplainMarkerPickReport" />
                     </MudTabPanel>
                 }
 
@@ -219,6 +240,7 @@
     private List<DataQualityRule> proposedRules = new();
     private bool isDiscoveringRules;
     private string? ruleDiscoveryError;
+    private string? ruleDiscoveryInfo;
     private List<JsonElement>? records;
     private List<JsonElement> markerPicks = new();
 
@@ -246,7 +268,11 @@
     private string? ruleSaveMessage;
     private string? ruleSaveError;
 
-    private const string SettingsKey = "VerityDQ.UserSettings";
+    private bool isExplainingMarkerPick;
+    private string? markerPickExplanation;
+    private string? markerPickAiError;
+
+    private string discoveryDataType = "WellBore";
 
     protected override async Task OnInitializedAsync()
     {
@@ -257,11 +283,16 @@
 
     private void ResetEvaluationState()
     {
+        ruleSaveMessage = null;
+        ruleSaveError = null;
+        ruleDiscoveryInfo = null;
         report = null;
         aiExplanation = null;
         aiError = null;
         evaluationError = null;
         markerPickReport = null;
+        markerPickExplanation = null;
+        markerPickAiError = null;
     }
 
     private async Task RunDataQuality()
@@ -276,37 +307,42 @@
         }
 
         ResetEvaluationState();
-        evaluationError = null;
         isEvaluating = true;
 
         try
         {
-            var request = new DataQualityEvaluationRequest
+            var wellBoreRules = rules.ForDataType("WellBore");
+            var markerPickRules = rules.ForDataType("MarkerPick");
+
+            if (wellBoreRules.Count > 0)
             {
-                DataType = "WellBore",
-
-                Records = records,
-
-                ReferenceRecords = referenceRecords ?? new List<JsonElement>(),
-
-                ChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
+                var request = new DataQualityEvaluationRequest
                 {
-                    ["MarkerPick"] = markerPicks
-                },
+                    DataType = "WellBore",
 
-                ReferenceChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["MarkerPick"] =
-                    referenceMarkerPicks ?? new List<JsonElement>()
-                },
+                    Records = records,
 
-                Rules = rules.ForDataType("WellBore")
-            };
+                    ReferenceRecords = referenceRecords ?? new List<JsonElement>(),
 
-            report = await Engine.EvaluateAsync(request);
+                    ChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["MarkerPick"] = markerPicks
+                    },
+
+                    ReferenceChildRecords = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["MarkerPick"] =
+                        referenceMarkerPicks ?? new List<JsonElement>()
+                    },
+
+                    Rules = wellBoreRules
+                };
+
+                report = await Engine.EvaluateAsync(request);
+            }
 
             // Evaluate MarkerPick records separately.
-            if (markerPicks.Count > 0)
+            if (markerPicks.Count > 0 && markerPickRules.Count > 0)
             {
                 var markerPickRequest = new DataQualityEvaluationRequest
                 {
@@ -314,15 +350,17 @@
                     Records = markerPicks,
                     ReferenceRecords =
                         referenceMarkerPicks ?? new List<JsonElement>(),
-                    Rules = rules.ForDataType("MarkerPick")
+                    Rules = markerPickRules
                 };
 
                 markerPickReport =
                     await Engine.EvaluateAsync(markerPickRequest);
             }
-            else
+
+            if (report is null && markerPickReport is null)
             {
-                markerPickReport = null;
+                evaluationError =
+                    "There are no rules for the loaded data. Add rules or use Discover Rules.";
             }
         }
         catch (Exception ex)
@@ -348,15 +386,7 @@
 
         try
         {
-            var settings = await LocalStorage
-                .GetItemAsync<UserConnectionSettings>(SettingsKey);
-
-            if (settings is null ||
-                string.IsNullOrWhiteSpace(settings.OpenAIApiKey))
-            {
-                throw new InvalidOperationException(
-                    "Please enter your OpenAI API key in Database Settings.");
-            }
+            var settings = await LocalStorage.GetOpenAISettingsAsync();
 
             aiExplanation = await Assistant.ExplainReportAsync(
                 report,
@@ -373,11 +403,37 @@
         }
     }
 
+    private async Task ExplainMarkerPickReport()
+    {
+        if (markerPickReport is null)
+            return;
+
+        isExplainingMarkerPick = true;
+        markerPickExplanation = null;
+        markerPickAiError = null;
+
+        try
+        {
+            var settings = await LocalStorage.GetOpenAISettingsAsync();
+
+            markerPickExplanation = await Assistant.ExplainReportAsync(
+                markerPickReport,
+                settings.OpenAIApiKey,
+                settings.OpenAIModel);
+        }
+        catch (Exception ex)
+        {
+            markerPickAiError = ex.Message;
+        }
+        finally
+        {
+            isExplainingMarkerPick = false;
+        }
+    }
+
     private async Task OpenDatabaseSettings()
     {
-        var settings = await LocalStorage
-            .GetItemAsync<UserConnectionSettings>(SettingsKey)
-            ?? new UserConnectionSettings();
+        var settings = await LocalStorage.GetSettingsAsync() ?? new UserConnectionSettings();
 
         var parameters = new DialogParameters<SettingsDialog>
     {
@@ -399,11 +455,13 @@
         if (result is not null && !result.Canceled &&
             result.Data is UserConnectionSettings updatedSettings)
         {
-            await LocalStorage.SetItemAsync(SettingsKey, updatedSettings);
+            await LocalStorage.SaveSettingsAsync(updatedSettings);
 
             // Clear any previous AI explanation because the API settings may have changed.
             aiExplanation = null;
             aiError = null;
+            markerPickExplanation = null;
+            markerPickAiError = null;
         }
     }
 
@@ -411,6 +469,9 @@
     {
         ResetReferenceData();
         ResetEvaluationState();
+
+        proposedRules.Clear();
+        ruleDiscoveryInfo = null;
 
         isLoadingDatabase = true;
         databaseMessage = null;
@@ -421,8 +482,7 @@
 
         try
         {
-            var settings = await LocalStorage
-                .GetItemAsync<UserConnectionSettings>(SettingsKey);
+            var settings = await LocalStorage.GetSettingsAsync();
 
             if (settings is null)
                 throw new InvalidOperationException(
@@ -478,8 +538,7 @@
                     "Load the primary WellBore records before loading reference data.");
             }
 
-            var settings = await LocalStorage
-                .GetItemAsync<UserConnectionSettings>(SettingsKey);
+            var settings = await LocalStorage.GetSettingsAsync();
 
             if (settings is null)
             {
@@ -614,31 +673,44 @@
 
     private async Task DiscoverRules()
     {
-        if (records is null || records.Count == 0 || isDiscoveringRules) return;
+        var dataType = discoveryDataType;
+        var targetRecords = GetRecordsFor(dataType);
+
+        if (targetRecords is null || targetRecords.Count == 0 || isDiscoveringRules) return;
 
         isDiscoveringRules = true;
         proposedRules.Clear();
         ruleDiscoveryError = null;
+        ruleDiscoveryInfo = null;
 
         try
         {
-            var settings = await LocalStorage.GetItemAsync<UserConnectionSettings>(SettingsKey);
+            var settings = await LocalStorage.GetOpenAISettingsAsync();
 
-            if (settings is null || string.IsNullOrWhiteSpace(settings.OpenAIApiKey))
-                throw new InvalidOperationException("Please enter your OpenAI API key in Database Settings.");
+            var attributes = targetRecords[0].EnumerateObject().Select(p => p.Name).ToList();
+            var existingRules = rules.ForDataType(dataType);
 
-            var attributes = records[0].EnumerateObject().Select(p => p.Name).ToList();
-            var wellBoreRules = rules.ForDataType("WellBore");
+            if (!DataTypeDefinitions.TryGetKeyAttributes(dataType, out var keyAttributes))
+                throw new InvalidOperationException($"Key definitions not found for {dataType}.");
 
-            if (!DataTypeDefinitions.TryGetKeyAttributes("WellBore", out var keyAttributes))
-                throw new InvalidOperationException("Key definitions not found for WellBore.");
+            var dataProfile = Profiler.Profile(dataType, targetRecords, attributes);
 
-            var dataProfile = Profiler.Profile("WellBore", records, attributes);
-
-            var generatedRules = await RuleAgent.GenerateRulesAsync("WellBore", dataProfile, wellBoreRules, attributes, keyAttributes,
-                referenceRecords is { Count: > 0 }, settings.OpenAIApiKey, settings.OpenAIModel);
+            var generatedRules = await RuleAgent.GenerateRulesAsync(
+                dataType, dataProfile, existingRules, attributes, keyAttributes,
+                HasReferenceFor(dataType), settings.OpenAIApiKey, settings.OpenAIModel);
 
             proposedRules = generatedRules.ToList();
+
+            if (proposedRules.Count == 0)
+            {
+                ruleDiscoveryInfo =
+                    $"No new {dataType} rules were suggested. The existing rules may already " +
+                    "cover the configured friction points and priority attributes.";
+            }
+
+            // The model fills in DataType itself, so enforce it before accepting.
+            foreach (var rule in proposedRules)
+                rule.DataType = dataType;
         }
         catch (Exception ex)
         {
@@ -686,10 +758,11 @@
 
             proposedRules.Clear();
 
+            // Reset first, because it also clears the rule save messages.
+            ResetEvaluationState();
+
             ruleSaveMessage =
                 $"Successfully replaced the {dataType} rules with {acceptedRules.Count} accepted rules.";
-
-            ResetEvaluationState();
         }
         catch (Exception ex)
         {
@@ -711,5 +784,19 @@
     {
         proposedRules.Clear();
     }
+
+    private List<JsonElement>? GetRecordsFor(string dataType) => dataType switch
+    {
+        "WellBore" => records,
+        "MarkerPick" => markerPicks,
+        _ => null
+    };
+
+    private bool HasReferenceFor(string dataType) => dataType switch
+    {
+        "WellBore" => referenceRecords is { Count: > 0 },
+        "MarkerPick" => referenceMarkerPicks is { Count: > 0 },
+        _ => false
+    };
 
 }
