@@ -63,7 +63,8 @@ public sealed class DataQualityEngine : IDataQualityEngine
             if (!ValidateRuleType(rule, expectedDimension, ruleErrors))
                 continue;
 
-            switch (rule.RuleFunction.Trim().ToUpperInvariant())
+            // TryGetDimension above rejects null/unsupported functions.
+            switch (rule.RuleFunction!.Trim().ToUpperInvariant())
             {
                 case "COMPLETENESS":
                     EvaluateCompleteness(

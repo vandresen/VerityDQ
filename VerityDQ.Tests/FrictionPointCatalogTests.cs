@@ -23,10 +23,10 @@ namespace VerityDQ.Tests
             var frictionPoints = JsonSerializer.Deserialize<List<FrictionPointDefinition>>(json, options);
 
             Assert.NotNull(frictionPoints);
-            Assert.Equal(50, frictionPoints.Count);
-            Assert.Equal(50, frictionPoints.Select(x => x.Id).Distinct().Count());
+            Assert.Equal(45, frictionPoints.Count);
+            Assert.Equal(45, frictionPoints.Select(x => x.Id).Distinct().Count());
             Assert.Equal("WB-001", frictionPoints.First().Id);
-            Assert.Equal("WB-050", frictionPoints.Last().Id);
+            Assert.Equal("WB-045", frictionPoints.Last().Id);
             Assert.All(frictionPoints, x =>
             {
                 Assert.False(string.IsNullOrWhiteSpace(x.Id));

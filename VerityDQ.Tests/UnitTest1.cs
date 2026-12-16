@@ -1,5 +1,4 @@
-﻿
-using System.Text.Json;
+﻿using System.Text.Json;
 using VerityDQ.Application;
 using VerityDQ.Core.DataQuality;
 using Xunit;
@@ -197,10 +196,10 @@ public sealed class DataQualityEngineTests
                 DataAttribute = "Id",
                 RuleType = "Uniqueness",
                 RuleName = "DuplicateLewaseWellname",
-                RuleDescription = null,
+                RuleDescription = "",
                 RuleFunction = "Uniqueness",
                 RuleParameters = "LEASE_NAME;WELL_NAME",
-                RuleFilter = null
+                RuleFilter = ""
             }
         }
         };
@@ -296,10 +295,10 @@ public sealed class DataQualityEngineTests
                 DataAttribute = "Id",
                 RuleType = "Uniqueness",
                 RuleName = "DuplicateLewaseWellname",
-                RuleDescription = null,
+                RuleDescription = "",
                 RuleFunction = "Uniqueness",
                 RuleParameters = "LEASE_NAME;WELL_NAME",
-                RuleFilter = null
+                RuleFilter = ""
             }
         }
         };
@@ -659,15 +658,15 @@ public sealed class DataQualityEngineTests
         var report = await engine.EvaluateAsync(request);
 
         var completeness = Assert.Single(
-            report.DimensionStatistics.Where(
-                s => s.Dimension == DataQualityDimension.Completeness));
+            report.DimensionStatistics,
+            s => s.Dimension == DataQualityDimension.Completeness);
 
         Assert.Equal(2, completeness.RecordsAffected);
         Assert.Equal(2, completeness.TotalFindings);
 
         var validity = Assert.Single(
-            report.DimensionStatistics.Where(
-                s => s.Dimension == DataQualityDimension.Validity));
+            report.DimensionStatistics,
+            s => s.Dimension == DataQualityDimension.Validity);
 
         Assert.Equal(1, validity.RecordsAffected);
         Assert.Equal(1, validity.TotalFindings);
@@ -718,7 +717,7 @@ public sealed class DataQualityEngineTests
         var report = await engine.EvaluateAsync(request);
 
         var completeness = Assert.Single(
-            report.RuleStatistics.Where(s => s.RuleId == 1));
+            report.RuleStatistics, s => s.RuleId == 1);
 
         Assert.Equal("Missing ground elevation", completeness.RuleName);
         Assert.Equal(DataQualityDimension.Completeness, completeness.Dimension);
@@ -726,7 +725,7 @@ public sealed class DataQualityEngineTests
         Assert.Equal(1, completeness.TotalFindings);
 
         var validity = Assert.Single(
-            report.RuleStatistics.Where(s => s.RuleId == 149));
+            report.RuleStatistics, s => s.RuleId == 149);
 
         Assert.Equal("Elevation not in range", validity.RuleName);
         Assert.Equal(DataQualityDimension.Validity, validity.Dimension);
@@ -779,8 +778,8 @@ public sealed class DataQualityEngineTests
         var report = await engine.EvaluateAsync(request);
 
         var completeness = Assert.Single(
-            report.DimensionStatistics.Where(
-                s => s.Dimension == DataQualityDimension.Completeness));
+            report.DimensionStatistics,
+            s => s.Dimension == DataQualityDimension.Completeness);
 
         Assert.Equal(1, completeness.RulesConfigured);
         Assert.Equal(1, completeness.RulesExecuted);
@@ -788,16 +787,16 @@ public sealed class DataQualityEngineTests
         Assert.Equal(1, completeness.RecordsAffected);
 
         var validity = Assert.Single(
-            report.DimensionStatistics.Where(
-                s => s.Dimension == DataQualityDimension.Validity));
+            report.DimensionStatistics,
+            s => s.Dimension == DataQualityDimension.Validity);
 
         Assert.Equal(1, validity.RulesConfigured);
         Assert.Equal(0, validity.RulesExecuted);
         Assert.False(validity.WasEvaluated);
 
         var uniqueness = Assert.Single(
-            report.DimensionStatistics.Where(
-                s => s.Dimension == DataQualityDimension.Uniqueness));
+            report.DimensionStatistics,
+            s => s.Dimension == DataQualityDimension.Uniqueness);
 
         Assert.Equal(0, uniqueness.RulesConfigured);
         Assert.Equal(0, uniqueness.RulesExecuted);
@@ -1198,8 +1197,6 @@ public sealed class DataQualityEngineTests
     }
 
 
-
-
     [Fact]
     public async Task EvaluateAsync_MarkerPickConsistency_MatchesCompositeKey()
     {
@@ -1419,4 +1416,3 @@ public sealed class DataQualityEngineTests
     }
 
 }
-

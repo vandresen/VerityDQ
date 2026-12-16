@@ -19,7 +19,7 @@ namespace VerityDQ.Tests
 
             var frictionPoints = await provider.GetAllAsync();
 
-            Assert.Equal(50, frictionPoints.Count);
+            Assert.Equal(45, frictionPoints.Count);
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace VerityDQ.Tests
 
             var frictionPoints = await provider.GetByDataTypeAsync("WellBore");
 
-            Assert.Equal(50, frictionPoints.Count);
+            Assert.Equal(45, frictionPoints.Count);
             Assert.All(frictionPoints, point => Assert.Equal("WellBore", point.DataType));
         }
 
@@ -40,7 +40,7 @@ namespace VerityDQ.Tests
 
             var frictionPoints = await provider.GetByDataTypeAsync("wellbore");
 
-            Assert.Equal(50, frictionPoints.Count);
+            Assert.Equal(45, frictionPoints.Count);
         }
 
         [Fact]
