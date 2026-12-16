@@ -1,0 +1,68 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number, for example 1.0.0'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as a pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write   # needed to create the release and tag
+
+env:
+  WEB_PROJECT: VerityDQ/VerityDQ.csproj
+  SOLUTION: VerityDQ.slnx
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore ${{ env.SOLUTION }}
+
+      - name: Build
+        run: dotnet build ${{ env.SOLUTION }} --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test ${{ env.SOLUTION }} --configuration Release --no-build --verbosity normal
+
+      - name: Publish
+        run: >
+          dotnet publish ${{ env.WEB_PROJECT }}
+          --configuration Release
+          --output ./publish
+          -p:Version=${{ inputs.version }}
+
+      - name: Create zip
+        run: |
+          cd publish
+          zip -r ../VerityDQ-${{ inputs.version }}.zip .
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "v${{ inputs.version }}" \
+            "VerityDQ-${{ inputs.version }}.zip" \
+            --target "${{ github.sha }}" \
+            --title "VerityDQ ${{ inputs.version }}" \
+            --generate-notes \
+            $FLAGS
