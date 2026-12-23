@@ -3,21 +3,21 @@
     "Id": "WB-PA-001",
     "DataType": "WellBore",
     "Name": "Wellbore Name",
-    "Description": "Official regulatory well name.",
+    "Description": "Name assigned to the well. This may be the legal or registered name as it appears on a permit or a given name assigned by the operator.",
     "DataAttributes": [ "WELL_NAME" ],
     "IsMandatory": true,
     "DisplayOrder": 1,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-002",
     "DataType": "WellBore",
     "Name": "UWI",
-    "Description": "Unique Well Identifier provided by IHS, used as the key for transfers between databases.",
+    "Description": "Well identifier (UWI) assigned to each well record, used as the primary key.",
     "DataAttributes": [ "UWI" ],
     "IsMandatory": true,
     "DisplayOrder": 2,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-003",
@@ -27,7 +27,7 @@
     "DataAttributes": [ "SURFACE_LATITUDE", "SURFACE_LONGITUDE" ],
     "IsMandatory": true,
     "DisplayOrder": 3,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-004",
@@ -37,7 +37,7 @@
     "DataAttributes": [ "DEPTH_DATUM_ELEV" ],
     "IsMandatory": true,
     "DisplayOrder": 4,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-005",
@@ -47,7 +47,7 @@
     "DataAttributes": [ "DEPTH_DATUM" ],
     "IsMandatory": true,
     "DisplayOrder": 5,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-006",
@@ -57,7 +57,7 @@
     "DataAttributes": [ "FINAL_TD" ],
     "IsMandatory": true,
     "DisplayOrder": 6,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   },
   {
     "Id": "WB-PA-007",
@@ -67,6 +67,6 @@
     "DataAttributes": [ "SPUD_DATE" ],
     "IsMandatory": true,
     "DisplayOrder": 7,
-    "Source": "DQM Handbook, page 32"
+    "Source": "VerityDQ"
   }
 ]

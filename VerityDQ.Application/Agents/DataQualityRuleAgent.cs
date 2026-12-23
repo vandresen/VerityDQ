@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
+using Microsoft.SemanticKernel.Connectors.OpenAI;
 using System.Text.Json;
 using VerityDQ.Application.Abstractions;
 using VerityDQ.Core.DataQuality;
@@ -12,11 +13,14 @@ namespace VerityDQ.Application.Agents
     {
         private readonly IFrictionPointProvider _frictionPointProvider;
         private readonly IPriorityAttributeProvider _priorityAttributeProvider;
+        private readonly IRuleCatalogProvider _ruleCatalogProvider;
 
-        public DataQualityRuleAgent(IFrictionPointProvider frictionPointProvider, IPriorityAttributeProvider priorityAttributeProvider)
+        public DataQualityRuleAgent(IFrictionPointProvider frictionPointProvider, IPriorityAttributeProvider priorityAttributeProvider,
+            IRuleCatalogProvider ruleCatalogProvider)
         {
             _frictionPointProvider = frictionPointProvider;
             _priorityAttributeProvider = priorityAttributeProvider;
+            _ruleCatalogProvider = ruleCatalogProvider;
         }
 
         public async Task<IReadOnlyList<DataQualityRule>> GenerateRulesAsync(
@@ -33,8 +37,11 @@ namespace VerityDQ.Application.Agents
             if (string.IsNullOrWhiteSpace(apiKey)) throw new ArgumentException("OpenAI API key is required.");
             if (string.IsNullOrWhiteSpace(model)) throw new ArgumentException("OpenAI model is required.");
 
-            var frictionPoints = await _frictionPointProvider.GetByDataTypeAsync(dataType, cancellationToken);
+            var frictionPoints = (await _frictionPointProvider.GetByDataTypeAsync(dataType, cancellationToken))
+                .Where(f => f.AssessmentReadiness == AssessmentReadiness.Ready)
+                .ToList();
             var priorityAttributes = await _priorityAttributeProvider.GetByDataTypeAsync(dataType, cancellationToken);
+            var ruleCatalogJson = await _ruleCatalogProvider.GetCatalogJsonAsync(cancellationToken);
 
             var kernelBuilder = Kernel.CreateBuilder();
             kernelBuilder.AddOpenAIChatCompletion(modelId: model, apiKey: apiKey);
@@ -47,7 +54,8 @@ namespace VerityDQ.Application.Agents
             var attributesJson = JsonSerializer.Serialize(attributes, jsonOptions);
             var keyAttributesJson = JsonSerializer.Serialize(keyAttributes, jsonOptions);
             var profileJson = JsonSerializer.Serialize(dataProfile, jsonOptions);
-            var frictionPointsJson = JsonSerializer.Serialize(frictionPoints, jsonOptions);
+            var frictionPointsJson = JsonSerializer.Serialize(frictionPoints.Select(f => new { f.Id, f.Description, f.Applicability }),
+                jsonOptions);
             var priorityAttributesJson = JsonSerializer.Serialize(priorityAttributes, jsonOptions);
 
             var history = new ChatHistory();
@@ -58,7 +66,7 @@ namespace VerityDQ.Application.Agents
 
                 Your purpose is to discover meaningful data quality assessments by analyzing
                 the supplied DQM friction points, priority attributes, data profile,
-                available attributes, and existing rules.
+                available attributes, rule catalog, and existing rules.
 
                 VerityDQ uses five data quality dimensions:
                 - Completeness
@@ -81,29 +89,25 @@ namespace VerityDQ.Application.Agents
                 3. Do not duplicate existing rules.
                 4. Use only supported dimensions and functions.
                 5. Never invent executable functions.
-                6. Use RuleParameters only when required by the function.
-                7. Entirety rules must specify the child DataType and required
-                   child attribute or value in RuleParameters.
-                8. Entirety rules must have an empty DataAttribute.
-                9. Do not assume every attribute requires a rule.
-                10. Do not assume every child record must be unique.
-                11. Do not invent business requirements from statistical patterns.
-                12. Distinguish observed anomalies from confirmed business requirements.
-                13. Every proposed rule must have a defensible justification.
+                6. Do not invent business requirements from statistical patterns.
+                7. Every proposed rule must have a defensible justification.
+                8. Rule functions, their parameters, and their formats are defined in the
+                   RULE FUNCTION CATALOG in the user message. Follow it exactly.
+                9. Every rule must trace to a supplied friction point.
 
                 KEY ATTRIBUTE HANDLING:
 
                 1. Key attributes are supplied dynamically for the selected data source.
                 2. Never assume that a particular attribute name is universally a key.
-                3. Exclude supplied key attributes from ordinary Completeness and
-                   Uniqueness rule discovery.
-                4. Key attributes may still be relevant to other assessments when justified.
-                5. Key attributes may be used to match records between data sources.
-                6. Do not propose rules merely because an attribute is a key.
-                7. Do not propose numerical range, statistical distribution, or
-                measurement-based Validity assessments for key attributes.
-                Key identifiers must be assessed according to their identifier
-                standards and structure, not their numerical magnitude.
+                3. Exclude supplied key attributes from Completeness discovery only.
+                   Key attributes are assumed to be populated.
+                4. Key attributes may be relevant to other assessments when justified.
+                5. Key attributes are used to match records in the current data source and reference data source, so
+                   Consistency rules are never proposed for them.
+                6. Do not propose numerical range, statistical distribution, or
+                   measurement-based Validity assessments for key attributes.
+                   Key identifiers must be assessed according to their identifier
+                   standards and structure, not their numerical magnitude.
 
                 DQM FRICTION POINT DISCOVERY:
 
@@ -116,37 +120,33 @@ namespace VerityDQ.Application.Agents
                    Identify the underlying data quality problem and determine what
                    assessments could detect or help measure that problem.
 
-                4. Use priority attributes to understand important business concepts
-                   and their corresponding physical database attributes.
+                4. Every supplied friction point has already been screened as assessable.
+                   Each proposed rule must trace to a specific friction point. Never approximate a friction point using a
+                   different attribute or function.
 
-                5. A friction point may be unassessable because required data,
-                   relationships, or application capabilities are unavailable.
-
-                6. Do not invent executable rules for assessments that cannot
+                5. Do not invent executable rules for assessments that cannot
                    be supported by the supplied data and available functions.
 
-                7. Use AssessmentReadiness as guidance, but verify actual data availability.
+                6. Do not confuse business concepts with physical database attributes.
 
-                8. Do not confuse business concepts with physical database attributes.
+                7. When reference data is available, generate exactly one Consistency rule
+                   for each non-key physical attribute that is either:
+                   a) mapped to a priority attribute in PRIORITY ATTRIBUTES, covered by a
+                      friction point that requires priority attributes to be consistent
+                      with the reference source, or
+                   b) named or clearly identified by a supplied friction point that
+                      requires that specific attribute to be consistent with the
+                      reference source.
+                   Do not generate Consistency rules for any other attribute. Cite the
+                   priority attribute ID or friction point ID in the RuleDescription.
 
-                9. Every mandatory priority attribute must have a Completeness rule.
+                8. When regional or approved business limits are not available, use the
+                   profiler's observed range as a provisional assessment range.
 
-                10. When reference data is available, generate a Consistency rule
-                    for every applicable priority attribute.
-
-                11. When reference data is unavailable, do not generate Consistency rules.
-
-                12. When a supplied friction point explicitly requires an attribute to be
-                    within an expected range, examine the profiler's minimum and maximum
-                    values for that attribute.
-
-                13. When regional or approved business limits are not available, use the
-                    profiler's observed range as a provisional assessment range.
-
-                14. Generate a ValidityRange rule when the friction point, available
+                9. Generate a ValidityRange rule when the friction point, available
                     attribute, and profiler statistics support that assessment.
 
-                15. Clearly identify profiler-derived limits as provisional in the
+                10. Clearly identify profiler-derived limits as provisional in the
                     RuleDescription. Do not represent them as established regional
                     or business standards.
 
@@ -161,8 +161,9 @@ namespace VerityDQ.Application.Agents
                 3. Use the data profile to examine missing, null, empty, and
                    sentinel values.
 
-                4. Consider nonmandatory priority attributes for Completeness
-                   rules when justified by business requirements or friction points.
+                4. Generate a Completeness rule for a nonmandatory priority attribute only
+                   when a supplied friction point requires it. Never generate Completeness
+                   rules for attributes that are not mapped to a priority attribute.
 
                 5. Do not generate Completeness rules for key attributes merely
                    because they are identifiers.
@@ -175,30 +176,6 @@ namespace VerityDQ.Application.Agents
                 8. Rule descriptions should explain why the attribute must
                    contain a meaningful value.
                 
-
-                                    
-                NUMERIC CONSISTENCY RULES:
-
-                1. Determine each attribute's data type using ObservedDataType
-                   in the supplied DATA PROFILE.
-
-                2. When reference data is available, generate Consistency rules
-                   for applicable priority attributes.
-
-                3. For numeric attributes, every Consistency rule MUST include
-                   a Tolerance parameter in RuleParameters.
-
-                4. Use the following JSON structure:
-                   {"Tolerance":0.0001}
-
-                5. Use 0.0001 as the default tolerance unless the attribute's
-                   measurement characteristics justify a different tolerance.
-
-                6. For nonnumeric attributes, do not include a Tolerance parameter.
-
-                7. Never omit Tolerance for a numeric Consistency rule.
-                
-
                 RULE DISCOVERY CRITERIA:
 
                 1. Recognize universally established technical constraints,
@@ -221,15 +198,16 @@ namespace VerityDQ.Application.Agents
                    Do not use Consistency as a generic substitute for naming or
                    coded-value validation.
 
-                8. Do not propose rules for requirements that cannot be justified
-                   by a friction point, priority attribute requirement, or established
-                   technical constraint.
-
-                9. Do not use Validity to assess missing, null, empty, or sentinel values.
+                8. Do not use Validity to assess missing, null, empty, or sentinel values.
                    These conditions belong to Completeness assessments.
 
-                10. Never invent RuleParameters or parameter names. Use only parameters
-                    supported by the specified rule function.
+                SELF-CHECK:
+
+                Before returning, if reference data is available, confirm that every
+                Consistency rule traces to a priority attribute or a friction point
+                that requires it, that no key attribute has one, and that each attribute
+                whose ObservedDataType is Number has a Tolerance. Remove or correct any
+                that do not qualify.
 
                 OUTPUT:
 
@@ -269,6 +247,9 @@ namespace VerityDQ.Application.Agents
                 KEY ATTRIBUTES:
                 {keyAttributesJson}
 
+                RULE FUNCTION CATALOG:
+                {ruleCatalogJson}
+
                 EXISTING RULES:
                 {existingRulesJson}
 
@@ -278,14 +259,17 @@ namespace VerityDQ.Application.Agents
                    Do not overlook a friction point simply because other assessments
                    have already been identified.
 
-                2. For each friction point, identify the applicable priority attributes
-                   and map them to the supplied physical database attributes.
+                2. For each friction point, identify the physical attributes it applies to.
+                   If it concerns priority attributes, use the DataAttributes listed in
+                   PRIORITY ATTRIBUTES. Otherwise, use the attributes in AVAILABLE
+                   ATTRIBUTES that the friction point names or clearly describes. If no
+                   attribute can be identified, produce no rule for it.
 
                 3. Determine which data quality assessments are required to address
                    each friction point.
 
-                4. Generate all supported assessments, including multiple dimensions
-                   for the same physical attribute when justified.
+                4. Generate supported assessments that trace to a supplied friction point or
+                   priority attribute requirement.
 
                 5. For range-related friction points, examine the corresponding profiler
                    statistics and generate ValidityRange rules when supported.
@@ -293,23 +277,15 @@ namespace VerityDQ.Application.Agents
                 6. For reference-related friction points, generate Consistency rules
                    when reference data is available.
 
-                7. Do not omit an assessment merely because another rule already
-                   assesses the same attribute under a different dimension.
+                7. Do not invent requirements, attributes, functions, or parameters.
 
-                8. Do not invent requirements, attributes, functions, or parameters.
-
-                9. Return only new candidate rules that are not already represented
+                8. Return only new candidate rules that are not already represented
                    by existing rules. All generated rules must have Active = "N".
-                                   
-                10. For every numeric Consistency rule, include a Tolerance
-                    parameter in RuleParameters. Use the numeric attribute's
-                    appropriate tolerance, or 0.0001 when no more appropriate
-                    tolerance can be established. Do not include Tolerance
-                    for nonnumeric attributes.
                 
                 """);
 
-            var response = await chatService.GetChatMessageContentAsync(history, cancellationToken: cancellationToken);
+            var settings = new OpenAIPromptExecutionSettings { Temperature = 0.1 };
+            var response = await chatService.GetChatMessageContentAsync(history, settings, cancellationToken: cancellationToken);
 
             if (string.IsNullOrWhiteSpace(response.Content))
                 return Array.Empty<DataQualityRule>();
@@ -317,12 +293,11 @@ namespace VerityDQ.Application.Agents
             var proposedRules = JsonSerializer.Deserialize<List<DataQualityRule>>(response.Content, jsonOptions)
                 ?? new List<DataQualityRule>();
 
-            var filteredRules = proposedRules.Where(r =>
-                r is not null &&
-                (hasReferenceData || (!string.Equals(r.RuleType, "Consistency", StringComparison.OrdinalIgnoreCase) && !string.Equals(r.RuleFunction, "Consistency", StringComparison.OrdinalIgnoreCase))) &&
+            var filteredRules = proposedRules.Where(r => r is not null && (hasReferenceData ||
+                (!string.Equals(r.RuleType, "Consistency", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(r.RuleFunction, "Consistency", StringComparison.OrdinalIgnoreCase))) &&
                 !(keyAttributes.Contains(r.DataAttribute ?? string.Empty, StringComparer.OrdinalIgnoreCase) &&
-                  (string.Equals(r.RuleType, "Completeness", StringComparison.OrdinalIgnoreCase) ||
-                   string.Equals(r.RuleType, "Uniqueness", StringComparison.OrdinalIgnoreCase)))
+                string.Equals(r.RuleType, "Completeness", StringComparison.OrdinalIgnoreCase))
                 ).ToList();
 
             return filteredRules.ToList();

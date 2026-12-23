@@ -1,0 +1,79 @@
+[
+  {
+    "RuleFunction": "Completeness",
+    "RuleType": "Completeness",
+    "Description": "Checks that an attribute has a meaningful, non-null, non-empty, non-sentinel value.",
+    "RequiresDataAttribute": true,
+    "AppliesToObservedDataTypes": [ "Any" ],
+    "RuleParameters": null,
+    "ParameterFormat": "Empty string."
+  },
+  {
+    "RuleFunction": "Consistency",
+    "RuleType": "Consistency",
+    "Description": "Compares an attribute's values against the same attribute in the reference source.",
+    "RequiresDataAttribute": true,
+    "RequiresReferenceData": true,
+    "AppliesToObservedDataTypes": [ "Any" ],
+    "RuleParameters": [
+      {
+        "Name": "Tolerance",
+        "Type": "number",
+        "RequiredWhen": "Attribute ObservedDataType is Number",
+        "Default": 0.0001,
+        "Notes": "ALWAYS include Tolerance when the attribute's ObservedDataType in the DATA PROFILE is Number, including latitude and longitude. Never include it otherwise."
+      }
+    ],
+    "ParameterFormat": "JSON object serialized as a string, e.g. \"{\\\"Tolerance\\\":0.0001}\""
+  },
+  {
+    "RuleFunction": "ValidityRange",
+    "RuleType": "Validity",
+    "Description": "Checks that numeric values fall within a minimum and maximum.",
+    "RequiresDataAttribute": true,
+    "AppliesToObservedDataTypes": [ "Number" ],
+    "NotForKeyAttributes": true,
+    "RuleParameters": [
+      {
+        "Name": "MinRange",
+        "Type": "number",
+        "Required": true
+      },
+      {
+        "Name": "MaxRange",
+        "Type": "number",
+        "Required": true
+      }
+    ],
+    "ParameterFormat": "JSON object serialized as a string, e.g. \"{\\\"MinRange\\\":860,\\\"MaxRange\\\":2965}\""
+  },
+  {
+    "RuleFunction": "Uniqueness",
+    "RuleType": "Uniqueness",
+    "Description": "Checks to see if the given data item matches any other data item in the current data source based on a set of attributes. If a match is found, the data item fails the rule.",
+    "RequiresDataAttribute": true,
+    "AppliesToObservedDataTypes": [ "Any" ],
+    "RuleParameters": null,
+    "ParameterFormat": "Empty string."
+  },
+  {
+    "RuleFunction": "Entirety",
+    "RuleType": "Entirety",
+    "Description": "Checks that a parent record has required child records or values.",
+    "RequiresDataAttribute": false,
+    "DataAttributeMustBeEmpty": true,
+    "RuleParameters": [
+      {
+        "Name": "DataType",
+        "Type": "string",
+        "Required": true
+      },
+      {
+        "Name": "Name",
+        "Type": "string",
+        "Required": true
+      }
+    ],
+    "ParameterFormat": "JSON object serialized as a string, e.g. \"{\\\"DataType\\\":\\\"MarkerPick\\\",\\\"Name\\\":\\\"Heebner Shale Member\\\"}\""
+  }
+]

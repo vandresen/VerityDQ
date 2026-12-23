@@ -55,6 +55,7 @@ namespace VerityDQ
             builder.Services.AddScoped<IPPDMDataProvider, SqlServerPPDMDataProvider>();
             builder.Services.AddScoped<IDataQualityRuleAgent, DataQualityRuleAgent>();
             builder.Services.AddSingleton<DataQualityProfiler>();
+            builder.Services.AddSingleton<IRuleCatalogProvider, FileRuleCatalogProvider>();
             builder.Services.AddBlazoredLocalStorage();
 
             var app = builder.Build();   // moved here, after all registrations
